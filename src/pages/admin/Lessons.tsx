@@ -3,11 +3,11 @@ import { byId, useCollection } from "@/lib/data";
 import { formatDate, formatDateTime, todayLocal } from "@/lib/dates";
 import { createLesson } from "@/lib/lessonActions";
 import { ALLERGENS } from "@/lib/allergens";
-import { LESSON_KIND, LESSON_STATUS, LOCATION, MAIN_LOCATIONS, STAGES, SUBJECT, gradeLabel, isLessonLate, lessonStages, withLessonDefaults } from "@/lib/lessons";
-import { GradePicker, LocationSelect } from "@/components/LessonParts";
+import { LESSON_KIND, LESSON_STATUS, STAGES, SUBJECT, cleanLocations, gradeLabel, locationLabel, isLessonLate, lessonStages, withLessonDefaults } from "@/lib/lessons";
+import { GradePicker, LocationPicker, LocationTabs } from "@/components/LessonParts";
 import { nextReview } from "@/lib/reviews";
 import { checked, oneOf, optDate, str } from "@/lib/formdata";
-import { LESSON_KINDS, LESSON_LOCATIONS, LESSON_STATUSES, SUBJECTS, type Lesson, type LessonSubmission, type Team, type Worker } from "@/lib/types";
+import { LESSON_KINDS, LESSON_STATUSES, SUBJECTS, type Lesson, type LessonSubmission, type Team, type Worker } from "@/lib/types";
 import { Stat } from "@/components/ui";
 import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -48,7 +48,7 @@ export function LessonsPage() {
     .filter((l) => !subject || l.subject === subject)
     .filter((l) => !owner || l.ownerIds.includes(owner))
     .filter((l) => !allergen || l.allergens.includes(allergen))
-    .filter((l) => !place || l.location === place)
+    .filter((l) => !place || l.locations.includes(place as never))
     .filter((l) => !stage || lessonStages(l.grades).includes(stage as never))
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.title.localeCompare(b.title, "he"));
   const count = (s: Lesson["status"]) => all.filter((l) => l.status === s).length;
@@ -60,7 +60,7 @@ export function LessonsPage() {
       subject: oneOf(fd, "subject", SUBJECTS) ?? "MULTI",
       kind: oneOf(fd, "kind", LESSON_KINDS) ?? "NEW",
       grades: fd.getAll("grades").map(Number),
-      location: oneOf(fd, "location", LESSON_LOCATIONS) ?? "PARK_LAB",
+      locations: cleanLocations(fd.getAll("locations")),
       durationMin: 90,
       goals: null,
       summary: null,
@@ -113,10 +113,10 @@ export function LessonsPage() {
           <div className="fields">
             <label>תחום<select name="subject" defaultValue="CHEMISTRY">{SUBJECTS.map((s) => <option key={s} value={s}>{SUBJECT[s]}</option>)}</select></label>
             <label>סוג<select name="kind" defaultValue="NEW">{LESSON_KINDS.map((k) => <option key={k} value={k}>{LESSON_KIND[k]}</option>)}</select></label>
-            <label>מקום<LocationSelect /></label>
             <label>תאריך התחלה<input type="date" name="startDate" /></label>
             <label>תאריך יעד סופי<input type="date" name="dueDate" /></label>
           </div>
+          <LocationPicker />
           <GradePicker initial={[]} />
           <fieldset style={{ border: "1px solid var(--line)", borderRadius: 8, padding: ".5rem .75rem" }}>
             <legend className="small" style={{ fontWeight: 600 }}>מדריכים שעובדים על המערך</legend>
@@ -132,15 +132,12 @@ export function LessonsPage() {
         </ActForm>
       </details>
 
+      <LocationTabs value={place} onChange={(v) => setFilter("place", v)} lessons={all.filter((l) => l.status !== "ARCHIVED")} />
       <div className="card row">
         <select aria-label="סטטוס" value={status} onChange={(e) => setFilter("status", e.target.value)} style={{ maxWidth: 190 }}>
           <option value="working">בעבודה (לא אושרו)</option>
           <option value="all">כל המערכים</option>
           {LESSON_STATUSES.map((s) => <option key={s} value={s}>{LESSON_STATUS[s]}</option>)}
-        </select>
-        <select aria-label="מקום" value={place} onChange={(e) => setFilter("place", e.target.value)} style={{ maxWidth: 160 }}>
-          <option value="">פארק + מוזיאון</option>
-          {MAIN_LOCATIONS.map((x) => <option key={x} value={x}>{LOCATION[x]}</option>)}
         </select>
         <select aria-label="גיל" value={stage} onChange={(e) => setFilter("stage", e.target.value)} style={{ maxWidth: 160 }}>
           <option value="">כל הגילאים</option>
@@ -182,7 +179,7 @@ export function LessonsPage() {
                     <tr key={l.id} className={late ? "overdue" : ""}>
                       <td>
                         <Link to={`/admin/lessons/${l.id}`}><strong>{l.title}</strong></Link>
-                        <div className="muted small">{LOCATION[l.location]} · {SUBJECT[l.subject]} · {gradeLabel(l.grades)} · {LESSON_KIND[l.kind]}</div>
+                        <div className="muted small">{locationLabel(l.locations)} · {SUBJECT[l.subject]} · {gradeLabel(l.grades)} · {LESSON_KIND[l.kind]}</div>
                       </td>
                       <td>{l.ownerIds.map((id) => workerMap.get(id)?.name).filter(Boolean).join(", ") || <span className="muted">לא שויך</span>}</td>
                       <td><LessonStatusBadge status={l.status} /></td>

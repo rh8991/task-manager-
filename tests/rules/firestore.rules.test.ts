@@ -26,7 +26,7 @@ const task = (assigneeId: string | null, over: object = {}) => ({
 });
 
 const lesson = (over: object = {}) => ({
-  title: "המרות אנרגיה", subject: "PHYSICS", grades: [7, 8, 9], location: "PARK_LAB", durationMin: 90, kind: "NEW",
+  title: "המרות אנרגיה", subject: "PHYSICS", grades: [7, 8, 9], locations: ["LABS", "PARK"], durationMin: 90, kind: "NEW",
   goals: null, summary: null, ownerIds: ["w1"], status: "IDEA", startDate: null, dueDate: "2026-12-31",
   equipment: [], allergens: [], allergenOther: null, noKnownAllergens: false, safety: [], managerNotes: null, version: 0, lastSubmittedAt: null, lastProofId: null,
   reminderSentAt: null, createdAt: now, updatedAt: now, ...over,

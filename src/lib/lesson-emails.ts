@@ -1,7 +1,7 @@
 import { formatDate } from "./dates";
 import { C, esc, layout } from "./email-templates";
 import { SAFETY, summarizeLesson } from "./allergens";
-import { LESSON_KIND, LESSON_STATUS, LOCATION, SUBJECT, gradeLabel } from "./lessons";
+import { LESSON_KIND, LESSON_STATUS, SUBJECT, gradeLabel, locationLabel } from "./lessons";
 import { sortedReviews } from "./reviews";
 import type { Lesson } from "./types";
 
@@ -26,7 +26,7 @@ function safetyBlock(lesson: Lesson): { html: string; text: string } {
 
 function details(lesson: Lesson, ownerNames: string[]) {
   return `<div style="font-size:14px;color:${C.muted};">
-  ${esc(SUBJECT[lesson.subject])} · ${esc(LESSON_KIND[lesson.kind])} · ${esc(gradeLabel(lesson.grades))} · ${esc(LOCATION[lesson.location])} · ${lesson.durationMin} דקות<br>
+  ${esc(SUBJECT[lesson.subject])} · ${esc(LESSON_KIND[lesson.kind])} · ${esc(gradeLabel(lesson.grades))} · ${esc(locationLabel(lesson.locations))} · ${lesson.durationMin} דקות<br>
   מדריכים: <strong>${esc(ownerNames.join(", ") || "—")}</strong><br>
   תאריך יעד סופי: <strong>${lesson.dueDate ? formatDate(lesson.dueDate) : "לא נקבע"}</strong> · פריטי ציוד: ${lesson.equipment.length}
 </div>`;
@@ -42,7 +42,7 @@ export type SubmissionReport = { done: string | null; next: string | null; block
 export function statusReportRows(lesson: Lesson, report: SubmissionReport, today: string): [string, string][] {
   const rows: [string, string][] = [];
   rows.push(["סטטוס", LESSON_STATUS[lesson.status]]);
-  rows.push(["מקום וגיל", `${LOCATION[lesson.location]} · ${gradeLabel(lesson.grades)}`]);
+  rows.push(["מקום וגיל", `${locationLabel(lesson.locations)} · ${gradeLabel(lesson.grades)}`]);
   if (lesson.dueDate) {
     const days = Math.round((Date.parse(lesson.dueDate) - Date.parse(today)) / 864e5);
     const when = days > 0 ? `עוד ${days} ימים` : days === 0 ? "היום" : `באיחור של ${-days} ימים`;

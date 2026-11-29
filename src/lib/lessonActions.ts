@@ -1,5 +1,5 @@
 import { deleteDoc, deleteField, doc, getDoc, setDoc, updateDoc, writeBatch } from "firebase/firestore";
-import { cleanGrades } from "./lessons";
+import { cleanGrades, cleanLocations } from "./lessons";
 import { db } from "./firebase";
 import { fail, newRef, queue } from "./actions";
 import { mergeReviews, validateReviews, type ReviewRow } from "./reviews";
@@ -11,7 +11,7 @@ import type { EquipmentRequest, Lesson, LessonItem, LessonStatus, LessonSubmissi
 
 export type LessonInput = Pick<
   Lesson,
-  | "title" | "subject" | "grades" | "location" | "durationMin" | "kind" | "goals" | "summary" | "ownerIds" | "startDate" | "dueDate"
+  | "title" | "subject" | "grades" | "locations" | "durationMin" | "kind" | "goals" | "summary" | "ownerIds" | "startDate" | "dueDate"
   | "allergens" | "allergenOther" | "noKnownAllergens" | "safety"
 > & {
   status: LessonStatus;
@@ -21,6 +21,7 @@ export type LessonInput = Pick<
 
 function check(input: LessonInput) {
   if (!input.title.trim()) fail("יש להזין שם למערך");
+  if (!cleanLocations(input.locations).length) fail("יש לבחור איפה המערך מתקיים (מעבדות, פארק המדע או מוזיאון המדע)");
   if (!cleanGrades(input.grades).length) fail("יש לבחור לאיזה גיל המערך (יסודי – כיתות, חטיבת ביניים או תיכון)");
   if (input.startDate && input.dueDate && input.startDate > input.dueDate) fail("תאריך ההתחלה אחרי תאריך היעד");
   const err = validateReviews(input.reviews, input.dueDate);
@@ -36,6 +37,7 @@ export async function createLesson(input: LessonInput): Promise<string> {
   b.set(ref, {
     ...input,
     grades: cleanGrades(input.grades),
+    locations: cleanLocations(input.locations),
     title: input.title.trim(),
     reviews: mergeReviews(input.reviews, []),
     remindedReviewIds: [],
@@ -63,6 +65,8 @@ export async function updateLesson(id: string, input: LessonInput): Promise<numb
   b.update(doc(db, "lessons", id), {
     ...input,
     grades: cleanGrades(input.grades),
+    locations: cleanLocations(input.locations),
+    location: deleteField(), // older lessons had a single place
     gradeFrom: deleteField(),
     gradeTo: deleteField(),
     activities: deleteField(), // "parts of the lesson" were removed

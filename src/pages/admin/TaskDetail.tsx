@@ -11,6 +11,7 @@ import { oneOf, optDate, optStr, str } from "@/lib/formdata";
 import { Badge, Options } from "@/components/ui";
 import { useAct } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
+import { TaskBelongsPicker, readTaskBelongs } from "@/components/TaskBelongs";
 
 export function TaskDetail() {
   const { id = "" } = useParams();
@@ -40,7 +41,7 @@ export function TaskDetail() {
       projectId: t.projectId ?? null,
       assigneeId: optStr(fd, "assigneeId"),
       teamId: optStr(fd, "teamId"),
-      lessonId: optStr(fd, "lessonId"),
+      ...readTaskBelongs(fd),
       comment: optStr(fd, "comment"),
       reviews: parseReviewField(fd.get("reviews")),
     });
@@ -97,17 +98,11 @@ export function TaskDetail() {
                   {teams.data.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
               </label>
-              <label>
-                מערך
-                <select name="lessonId" defaultValue={t.lessonId ?? ""}>
-                  <option value="">— משימה כללית —</option>
-                  {lessons.data.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-                </select>
-              </label>
               <label>סטטוס<select name="status" defaultValue={t.status}><Options map={TASK_STATUS} /></select></label>
               <label>עדיפות<select name="priority" defaultValue={t.priority}><Options map={PRIORITY} /></select></label>
               <label>תאריך יעד<input type="date" name="dueDate" defaultValue={t.dueDate ?? ""} /></label>
             </div>
+            <TaskBelongsPicker task={t} lessons={lessons.data} />
             <ReviewsEditor initial={t.reviews} />
             <label>הערה להיסטוריה (לא חובה)<input name="comment" placeholder="למשל: הוחלט לדחות בשבוע" /></label>
             <div className="row">

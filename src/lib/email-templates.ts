@@ -95,7 +95,7 @@ export function taskAssignedEmail(p: {
   <div style="font-size:17px;font-weight:700;margin-bottom:6px;">${esc(t.title)}</div>
   ${t.description ? `<div style="white-space:pre-wrap;margin-bottom:8px;">${esc(t.description)}</div>` : ""}
   <div style="font-size:14px;color:${C.muted};">
-    ${t.projectName ? `פרויקט: <strong>${esc(t.projectName)}</strong><br>` : ""}
+    ${t.projectName ? `שייכות: <strong>${esc(t.projectName)}</strong><br>` : ""}
     עדיפות: <strong>${esc(PRIORITY[t.priority])}</strong><br>
     תאריך יעד: <strong>${t.dueDate ? formatDate(t.dueDate) : "לא נקבע"}</strong>
   </div>
@@ -109,7 +109,7 @@ export function taskAssignedEmail(p: {
 </div>`;
   const text = `שלום ${p.workerName},\n${p.reassigned ? "הועברה אליך משימה" : "קיבלת משימה חדשה"}: ${t.title}\n${
     t.description ? `${t.description}\n` : ""
-  }${t.projectName ? `פרויקט: ${t.projectName}\n` : ""}עדיפות: ${PRIORITY[t.priority]}\nתאריך יעד: ${
+  }${t.projectName ? `שייכות: ${t.projectName}\n` : ""}עדיפות: ${PRIORITY[t.priority]}\nתאריך יעד: ${
     t.dueDate ? formatDate(t.dueDate) : "לא נקבע"
   }\n\nלעדכון סטטוס: ${p.personalUrl}`;
   return { subject, html: layout(subject, body, [{ label: "לעמוד המשימות שלי", href: p.personalUrl }]), text };

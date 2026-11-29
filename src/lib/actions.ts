@@ -13,6 +13,7 @@ import {
 import { db } from "./firebase";
 import { dateKey } from "./dates";
 import { mergeReviews, validateReviews, type ReviewRow } from "./reviews";
+import { cleanPlaces } from "./lessons";
 import type {
   EquipmentRequest,
   EquipmentStatus,
@@ -173,9 +174,16 @@ export async function deleteProject(id: string) {
 export type TaskInput = Pick<Task, "title" | "description" | "priority" | "dueDate" | "projectId" | "assigneeId"> & {
   lessonId?: string | null;
   teamId?: string | null;
+  places?: Task["places"];
   /** Review dates as edited in the form (ids kept for existing reviews). */
   reviews: ReviewRow[];
 };
+
+/** A task belongs to a lesson, or to the park and/or museum, or to neither: never both. */
+function belonging(input: TaskInput) {
+  const lessonId = input.lessonId || null;
+  return { lessonId, places: lessonId ? [] : cleanPlaces(input.places ?? []) };
+}
 
 function checkReviews(rows: ReviewRow[], dueDate: string | null) {
   const err = validateReviews(rows, dueDate);
@@ -190,6 +198,7 @@ export async function createTask(input: TaskInput): Promise<string> {
   const b = writeBatch(db);
   b.set(ref, {
     ...input,
+    ...belonging(input),
     reviews: mergeReviews(input.reviews, []),
     remindedReviewIds: [],
     title: input.title.trim(),
@@ -217,6 +226,7 @@ export async function updateTask(id: string, input: TaskInput & { status: TaskSt
   const b = writeBatch(db);
   b.update(doc(db, "tasks", id), {
     ...fields,
+    ...belonging(input),
     reviews: mergeReviews(reviews, before.reviews),
     title: input.title.trim(),
     completedAt: input.status === "DONE" ? (before.completedAt ?? now()) : null,

@@ -3,11 +3,11 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { byId, useAdmin, useCollection, useDocument, useSession } from "@/lib/data";
 import { formatDate, formatDateTime, todayLocal } from "@/lib/dates";
 import { ALLERGENS, SAFETY, allergenCheck, summarizeLesson } from "@/lib/allergens";
-import { LESSON_KIND, LESSON_STATUS, LOCATION, MAIN_LOCATIONS, STAGES, SUBJECT, gradeLabel, isLessonLate, lessonStages, withLessonDefaults, type Stage } from "@/lib/lessons";
+import { LESSON_KIND, LESSON_STATUS, LOCATION, STAGES, SUBJECT, gradeLabel, locationLabel, isLessonLate, lessonStages, withLessonDefaults, type Stage } from "@/lib/lessons";
 import { nextReview } from "@/lib/reviews";
-import { SUBJECTS, type Lesson, type LessonStatus, type LessonSubmission, type WithId, type Worker } from "@/lib/types";
+import { LESSON_LOCATIONS, SUBJECTS, type Lesson, type LessonStatus, type LessonSubmission, type WithId, type Worker } from "@/lib/types";
 import { ReviewList } from "@/components/Reviews";
-import { LessonStatusBadge, SafetyTags } from "@/components/LessonParts";
+import { LessonStatusBadge, LocationTabs, SafetyTags } from "@/components/LessonParts";
 
 /** The page header is StaffLayout's; this keeps the old call sites simple. */
 function TopBar({ children }: { back?: string; children?: React.ReactNode }) {
@@ -35,7 +35,7 @@ export function LessonsBoard() {
   };
   const all = lessons.data.map((l) => withLessonDefaults(l)).filter((l) => l.status !== "ARCHIVED");
   const list = all
-    .filter((l) => !place || l.location === place)
+    .filter((l) => !place || l.locations.includes(place as never))
     .filter((l) => !subject || l.subject === subject)
     .filter((l) => !stage || lessonStages(l.grades).includes(stage as Stage))
     .filter((l) => !owner || l.ownerIds.includes(owner));
@@ -44,14 +44,7 @@ export function LessonsBoard() {
   return (
     <div style={{ maxWidth: 1400, margin: "0 auto" }}>
       <h1>מערכים – תכנית המדעים</h1>
-      <div className="tabs" style={{ marginBottom: ".6rem" }}>
-        <button className={`btn ${!place ? "" : "ghost"}`} onClick={() => set("place", "")}>הכול ({all.length})</button>
-        {MAIN_LOCATIONS.map((x) => (
-          <button key={x} className={`btn ${place === x ? "" : "ghost"}`} onClick={() => set("place", x)}>
-            {LOCATION[x]} ({all.filter((l) => l.location === x).length})
-          </button>
-        ))}
-      </div>
+      <LocationTabs value={place} onChange={(v) => set("place", v)} lessons={all} />
       <div className="card row">
         <select aria-label="גיל" value={stage} onChange={(e) => set("stage", e.target.value)} style={{ maxWidth: 170 }}>
           <option value="">כל הגילאים</option>
@@ -82,7 +75,7 @@ export function LessonsBoard() {
                   return (
                     <div key={l.id} className="kanban-card">
                       <Link to={`/lesson/${l.id}`} className="task-link"><strong>{l.title}</strong></Link>
-                      <span className="muted small">{LOCATION[l.location]} · {gradeLabel(l.grades)}</span>
+                      <span className="muted small">{locationLabel(l.locations)} · {gradeLabel(l.grades)}</span>
                       <span className="muted small">{SUBJECT[l.subject]} · {LESSON_KIND[l.kind]}</span>
                       <span className="small">👤 {l.ownerIds.map((id) => workerMap.get(id)?.name).filter(Boolean).join(", ") || "לא שויך"}</span>
                       {l.dueDate && <span className={`small ${late ? "danger-text" : "muted"}`}>יעד: {formatDate(l.dueDate)}{late && " · באיחור"}</span>}
@@ -128,7 +121,7 @@ export function LessonView() {
           <LessonStatusBadge status={l.status} />
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
-          {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]} · {gradeLabel(l.grades)} · {LOCATION[l.location]} · {l.durationMin} דקות
+          {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]} · {gradeLabel(l.grades)} · {locationLabel(l.locations)} · {l.durationMin} דקות
         </p>
         <div className="stats">
           <div className="stat"><div className="lbl">מי עובד עליו</div><strong>{l.ownerIds.map((x) => workerMap.get(x)?.name).filter(Boolean).join(", ") || "לא שויך"}</strong></div>
@@ -230,7 +223,7 @@ export function LessonPrint() {
       </div>
       <h1 style={{ marginBottom: ".2rem" }}>רשימת ציוד: {l.title}</h1>
       <p className="muted" style={{ marginTop: 0 }}>
-        {SUBJECT[l.subject]} · {gradeLabel(l.grades)} · {LOCATION[l.location]} · {l.durationMin} דקות
+        {SUBJECT[l.subject]} · {gradeLabel(l.grades)} · {locationLabel(l.locations)} · {l.durationMin} דקות
       </p>
       {(s.food || s.allergens.length > 0 || s.hazardous.length > 0 || l.safety.length > 0) && (
         <section className="card" style={{ borderColor: "var(--danger)" }}>
@@ -258,7 +251,7 @@ export function AllergenCheck() {
   const list = lessons.data
     .map((l) => withLessonDefaults(l))
     .filter((l) => l.status !== "ARCHIVED" && (!onlyActive || ["APPROVED", "ACTIVE"].includes(l.status)))
-    .filter((l) => !place || l.location === place)
+    .filter((l) => !place || l.locations.includes(place as never))
     .filter((l) => !stage || lessonStages(l.grades).includes(stage as Stage));
   const r = allergenCheck<WithId<Lesson>>(list, selected);
   const link = (l: WithId<Lesson>) => `/lesson/${l.id}`;
@@ -281,8 +274,8 @@ export function AllergenCheck() {
           </div>
           <div className="row" style={{ marginTop: ".6rem" }}>
             <select aria-label="מקום" value={place} onChange={(e) => setPlace(e.target.value)} style={{ maxWidth: 170 }}>
-              <option value="">פארק + מוזיאון</option>
-              {MAIN_LOCATIONS.map((x) => <option key={x} value={x}>{LOCATION[x]}</option>)}
+              <option value="">כל המקומות</option>
+              {LESSON_LOCATIONS.map((x) => <option key={x} value={x}>{LOCATION[x]}</option>)}
             </select>
             <select aria-label="גיל" value={stage} onChange={(e) => setStage(e.target.value)} style={{ maxWidth: 170 }}>
               <option value="">כל הגילאים</option>

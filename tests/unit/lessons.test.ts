@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allergenCheck, allergenNames, submitBlocker, summarizeLesson } from "@/lib/allergens";
 import { fileProblem, joinBytes, splitBytes } from "@/lib/files";
-import { gradeLabel, isLessonLate, lessonStages, withLessonDefaults } from "@/lib/lessons";
+import { gradeLabel, isLessonLate, lessonStages, locationLabel, matchesPlace, placeLabel, taskBelongs, withLessonDefaults } from "@/lib/lessons";
 import { lessonSubmittedEmail, statusReportRows } from "@/lib/lesson-emails";
 import type { Lesson, LessonItem } from "@/lib/types";
 
@@ -141,5 +141,30 @@ describe("status report sent with the lesson file", () => {
     expect(e.html).not.toContain("<script>x</script>");
     expect(e.html).toContain("מערך.pdf");
     expect(e.text).toContain("- מה הושלם: <script>x</script>");
+  });
+});
+
+describe("places: lessons vs. park / museum tasks", () => {
+  it("lessons can take place in several places; old single places are converted", () => {
+    expect(withLessonDefaults({ location: "PARK_LAB" }).locations).toEqual(["PARK"]);
+    expect(withLessonDefaults({ location: "MUSEUM" }).locations).toEqual(["MUSEUM"]);
+    expect(withLessonDefaults({ location: "OTHER" }).locations).toEqual([]);
+    expect(withLessonDefaults({ locations: ["MUSEUM", "LABS", "X" as never] }).locations).toEqual(["LABS", "MUSEUM"]);
+    expect(locationLabel(["PARK", "LABS"])).toBe("מעבדות + פארק המדע");
+    expect(locationLabel([])).toBe("מקום לא נקבע");
+  });
+  it("a task belongs to a lesson, to the park and/or museum, or is general", () => {
+    const park = { lessonId: null, places: ["PARK" as const] };
+    const both = { lessonId: null, places: ["MUSEUM" as const, "PARK" as const] };
+    const lesson = { lessonId: "L1", places: [] };
+    const general = { lessonId: null };
+    expect([park, both, lesson, general].map(taskBelongs)).toEqual(["PLACE", "PLACE", "LESSON", "GENERAL"]);
+    expect(placeLabel(both.places)).toBe("פארק המדע + מוזיאון המדע");
+    const all = [park, both, lesson, general];
+    expect(all.filter((t) => matchesPlace(t, "PARK"))).toEqual([park, both]);
+    expect(all.filter((t) => matchesPlace(t, "MUSEUM"))).toEqual([both]);
+    expect(all.filter((t) => matchesPlace(t, "LESSONS"))).toEqual([lesson]);
+    expect(all.filter((t) => matchesPlace(t, "GENERAL"))).toEqual([general]);
+    expect(all.filter((t) => matchesPlace(t, ""))).toHaveLength(4);
   });
 });

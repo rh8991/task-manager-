@@ -9,6 +9,9 @@ export const EQUIPMENT_STATUSES = ["PENDING", "APPROVED", "REJECTED", "ORDERED",
 export const MEETING_STATUSES = ["OPEN", "SCHEDULED", "DONE", "CANCELLED"] as const;
 
 export type TaskStatus = (typeof TASK_STATUSES)[number];
+/** Places a task can belong to (not lessons: those have their own locations). */
+export const PLACES = ["PARK", "MUSEUM"] as const;
+export type Place = (typeof PLACES)[number];
 export type Priority = (typeof PRIORITIES)[number];
 export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
 export type MeetingStatus = (typeof MEETING_STATUSES)[number];
@@ -59,10 +62,15 @@ export type Task = {
   dueDate: string | null;
   projectId: string | null;
   assigneeId: string | null;
-  /** Lesson this task belongs to (null = a general science-program task). */
+  /** Lesson this task belongs to (null = a park / museum task, or a general one). */
   lessonId?: string | null;
   /** Department (team) the task is for, even without a specific worker. */
   teamId?: string | null;
+  /**
+   * Science Park and/or Science Museum task (e.g. filming videos for exhibits). Not related to
+   * lessons: a task has a lesson, or places, or neither (a general task).
+   */
+  places?: Place[];
   completedAt: number | null;
   lastComment: string | null;
   lastProofId: string | null;
@@ -179,7 +187,8 @@ export type EmailLog = {
 
 export const LESSON_STATUSES = ["IDEA", "IN_PROGRESS", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "ACTIVE", "ARCHIVED"] as const;
 export const SUBJECTS = ["CHEMISTRY", "PHYSICS", "BIOLOGY", "MULTI"] as const;
-export const LESSON_LOCATIONS = ["PARK_LAB", "MUSEUM", "OTHER"] as const;
+/** Where a lesson can take place in Technoda. A lesson may take place in several. */
+export const LESSON_LOCATIONS = ["LABS", "PARK", "MUSEUM"] as const;
 export const LESSON_KINDS = ["NEW", "RENOVATION"] as const;
 export type LessonStatus = (typeof LESSON_STATUSES)[number];
 export type Subject = (typeof SUBJECTS)[number];
@@ -204,7 +213,9 @@ export type Lesson = {
   /** Older lessons stored a range instead of `grades`. */
   gradeFrom?: number;
   gradeTo?: number;
-  location: LessonLocation;
+  locations: LessonLocation[];
+  /** Older lessons stored a single place ("PARK_LAB" / "MUSEUM" / "OTHER"). */
+  location?: string;
   durationMin: number;
   kind: LessonKind;
   goals: string | null;

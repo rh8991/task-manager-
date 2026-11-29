@@ -23,7 +23,7 @@ import { groupTasks, type ReportTask, type WorkerReport } from "../src/lib/repor
 import { areRemindersDue, isWeeklyReportDue } from "../src/lib/schedule";
 import { nextReview } from "../src/lib/reviews";
 import { instructorWelcomeEmail, lessonAssignedEmail, lessonDecisionEmail, lessonSubmittedEmail, loginLinkEmail } from "../src/lib/lesson-emails";
-import { LESSON_STATUS, WORKING_STATUSES, isLessonLate, withLessonDefaults } from "../src/lib/lessons";
+import { LESSON_STATUS, WORKING_STATUSES, isLessonLate, placeLabel, withLessonDefaults } from "../src/lib/lessons";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Lesson, LessonFile, LessonSubmission } from "../src/lib/types";
@@ -193,7 +193,10 @@ async function loadData(settings: Settings): Promise<Data> {
 const toReportTask = (d: Data, t: WithId<Task>): ReportTask => ({
   id: t.id,
   title: t.title,
-  projectName: t.projectId ? (d.projects.get(t.projectId)?.name ?? null) : null,
+  // Shown next to the task: its lesson, or the park / museum, or (older data) its project.
+  projectName: t.lessonId
+    ? (d.lessons.find((l) => l.id === t.lessonId)?.title ?? null)
+    : placeLabel(t.places) || (t.projectId ? (d.projects.get(t.projectId)?.name ?? null) : null),
   status: t.status,
   priority: t.priority,
   dueDate: t.dueDate,
