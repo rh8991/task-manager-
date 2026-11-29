@@ -12,6 +12,7 @@ import { ActForm } from "./ActForm";
 import { SubmitButton } from "./SubmitButton";
 import { errorText, useAct, useFlash } from "./Flash";
 import { ReviewList } from "./Reviews";
+import { Modal } from "./Modal";
 import { AllergenSafetyFields, EquipmentEditor, LessonStatusBadge, SafetyTags, cleanItems, readAllergenSafety, readJsonField } from "./LessonParts";
 
 /** "המערכים שלי" on the instructor's page. */
@@ -155,21 +156,19 @@ function MyLesson({ lesson: l, who }: { lesson: WithId<Lesson>; who: Who }) {
         )}
       </div>
 
-      {panel === "edit" && editable && (
-        <div className="my-lesson-panel">
-          <ActForm action={onSave} keepValues className="stack" key={l.updatedAt}>
-            <h3 style={{ margin: 0 }}>רשימת ציוד</h3>
-            <p className="muted small" style={{ margin: 0 }}>מה שצריך לקנות – מסמנים "צריך להזמין", והמנהל מזמין מול המעבדה.</p>
-            <EquipmentEditor initial={l.equipment} />
-            <h3 style={{ margin: ".5rem 0 0" }}>אלרגנים ובטיחות</h3>
-            <AllergenSafetyFields lesson={l} />
-            <div className="row">
-              <SubmitButton>שמירה</SubmitButton>
-              <button type="button" className="btn ghost sm" onClick={() => setPanel(null)}>ביטול</button>
-            </div>
-          </ActForm>
-        </div>
-      )}
+      <Modal open={panel === "edit" && editable} onClose={() => setPanel(null)} title={`ציוד ואלרגנים – ${l.title}`}>
+        <ActForm action={onSave} keepValues className="stack" key={l.updatedAt}>
+          <h3 style={{ margin: 0 }}>רשימת ציוד</h3>
+          <p className="muted small" style={{ margin: 0 }}>מה שצריך לקנות – מסמנים "צריך להזמין", והמנהל מזמין מול המעבדה.</p>
+          <EquipmentEditor initial={l.equipment} />
+          <h3 style={{ margin: ".5rem 0 0" }}>אלרגנים ובטיחות</h3>
+          <AllergenSafetyFields lesson={l} />
+          <div className="row modal-foot">
+            <SubmitButton>שמירה</SubmitButton>
+            <button type="button" className="btn ghost sm" onClick={() => setPanel(null)}>ביטול</button>
+          </div>
+        </ActForm>
+      </Modal>
 
       {panel === "submit" && editable && (
         <div className="my-lesson-panel">

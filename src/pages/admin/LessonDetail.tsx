@@ -4,7 +4,7 @@ import { byId, useCollection, useDocument } from "@/lib/data";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { createMeeting, createTask, setMeetingStatus } from "@/lib/actions";
 import { MEETING_STATUS } from "@/lib/labels";
-import { decideSubmission, deleteLesson, managerSubmit, orderLessonItem, setLessonReviewDone, updateLesson } from "@/lib/lessonActions";
+import { decideSubmission, deleteLesson, managerSubmit, orderLessonItem, saveLessonEquipment, setLessonReviewDone, updateLesson } from "@/lib/lessonActions";
 import { downloadLessonFile } from "@/lib/fileStore";
 import { mimeFor, formatSize } from "@/lib/files";
 import { submitBlocker } from "@/lib/allergens";
@@ -30,6 +30,7 @@ import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { useAct, useFlash, errorText } from "@/components/Flash";
 import { ReviewList, ReviewsEditor } from "@/components/Reviews";
+import { Modal } from "@/components/Modal";
 import { AllergenSafetyFields, EquipmentEditor, GradePicker, LessonStatusBadge, SafetyTags, cleanItems, readAllergenSafety, readJsonField } from "@/components/LessonParts";
 
 export function LessonDetail() {
@@ -45,6 +46,7 @@ export function LessonDetail() {
   const orders = useCollection<EquipmentRequest>("equipment", { where: ["lessonId", "==", id] });
   const meetings = useCollection<MeetingRequest>("meetings", { where: ["lessonId", "==", id] });
   const [progress, setProgress] = useState<string | null>(null);
+  const [equipOpen, setEquipOpen] = useState(false);
 
   if (lessonDoc.loading) return <p className="muted">טוען…</p>;
   if (!lessonDoc.data) return <><h1>המערך לא נמצא</h1><Link to="/admin/lessons">→ חזרה למערכים</Link></>;
@@ -70,11 +72,14 @@ export function LessonDetail() {
       startDate: optDate(fd, "startDate"),
       dueDate: optDate(fd, "dueDate"),
       reviews: parseReviewField(fd.get("reviews")),
-      equipment: cleanItems(readJsonField<LessonItem>(fd, "equipment")),
-      ...readAllergenSafety(fd),
     });
     return added ? `המערך נשמר. ${added} מדריכים חדשים יקבלו מייל.` : "המערך נשמר";
   });
+
+  const onSaveEquipment = act(async (fd: FormData) => {
+    await saveLessonEquipment(l.id, { equipment: cleanItems(readJsonField<LessonItem>(fd, "equipment")), ...readAllergenSafety(fd) });
+    setEquipOpen(false);
+  }, "הציוד והאלרגנים נשמרו");
 
   const onDecide = act(async (fd: FormData) => {
     if (!pending) return;
@@ -146,6 +151,7 @@ export function LessonDetail() {
         </div>
         <div className="row">
           <LessonStatusBadge status={l.status} />
+          <button type="button" className="btn sm" onClick={() => setEquipOpen(true)}>ציוד ואלרגנים ({l.equipment.length})</button>
           <Link to={`/lesson/${l.id}`} className="btn ghost sm">תצוגה</Link>
           <Link to={`/lesson/${l.id}/print`} className="btn ghost sm">רשימת ציוד להדפסה</Link>
         </div>
@@ -245,13 +251,25 @@ export function LessonDetail() {
           <label>מטרות ומושגים<textarea name="goals" defaultValue={l.goals ?? ""} /></label>
           <label>תקציר<textarea name="summary" defaultValue={l.summary ?? ""} /></label>
           <ReviewsEditor initial={l.reviews} />
-          <h3 style={{ margin: ".5rem 0 0" }}>רשימת ציוד</h3>
+          <div className="row">
+            <SubmitButton>שמירת המערך</SubmitButton>
+            <button type="button" className="btn secondary sm" onClick={() => setEquipOpen(true)}>ציוד ואלרגנים…</button>
+          </div>
+        </ActForm>
+      </section>
+
+      <Modal open={equipOpen} onClose={() => setEquipOpen(false)} title={`ציוד ואלרגנים – ${l.title}`}>
+        <ActForm action={onSaveEquipment} keepValues className="stack" key={l.updatedAt}>
+          <h3 style={{ margin: 0 }}>רשימת ציוד</h3>
           <EquipmentEditor initial={l.equipment} />
           <h3 style={{ margin: ".5rem 0 0" }}>אלרגנים ובטיחות</h3>
           <AllergenSafetyFields lesson={l} />
-          <div className="row"><SubmitButton>שמירת המערך</SubmitButton></div>
+          <div className="row modal-foot">
+            <SubmitButton>שמירה</SubmitButton>
+            <button type="button" className="btn ghost sm" onClick={() => setEquipOpen(false)}>ביטול</button>
+          </div>
         </ActForm>
-      </section>
+      </Modal>
 
       <div className="grid grid-2">
         <section className="card">

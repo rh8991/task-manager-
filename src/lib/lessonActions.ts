@@ -19,13 +19,23 @@ export type LessonInput = Pick<
   equipment: LessonItem[];
 };
 
-function check(input: LessonInput) {
+/** Equipment, allergens and safety: edited in their own popup window. */
+export type LessonEquipmentInput = Pick<Lesson, "equipment" | "allergens" | "allergenOther" | "noKnownAllergens" | "safety">;
+/** The lesson's details without the equipment part (the main edit form). */
+export type LessonInfoInput = Omit<LessonInput, keyof LessonEquipmentInput>;
+
+function check(input: LessonInfoInput & { equipment?: LessonItem[] }) {
   if (!input.title.trim()) fail("יש להזין שם למערך");
   if (!cleanGrades(input.grades).length) fail("יש לבחור לאיזה גיל המערך (יסודי – כיתות, חטיבת ביניים או תיכון)");
   if (input.startDate && input.dueDate && input.startDate > input.dueDate) fail("תאריך ההתחלה אחרי תאריך היעד");
   const err = validateReviews(input.reviews, input.dueDate);
   if (err) fail(err);
+  if (input.equipment?.some((i) => !i.name.trim())) fail("לכל פריט ציוד צריך שם");
+}
+
+export async function saveLessonEquipment(id: string, input: LessonEquipmentInput) {
   if (input.equipment.some((i) => !i.name.trim())) fail("לכל פריט ציוד צריך שם");
+  await updateDoc(doc(db, "lessons", id), { ...input, activities: deleteField(), updatedAt: Date.now() });
 }
 
 export async function createLesson(input: LessonInput): Promise<string> {
@@ -53,7 +63,7 @@ export async function createLesson(input: LessonInput): Promise<string> {
 }
 
 /** Returns how many newly assigned instructors will get an email. */
-export async function updateLesson(id: string, input: LessonInput): Promise<number> {
+export async function updateLesson(id: string, input: LessonInfoInput): Promise<number> {
   check(input);
   const snap = await getDoc(doc(db, "lessons", id));
   if (!snap.exists()) fail("המערך לא נמצא");
