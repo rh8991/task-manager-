@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ALLERGENS, SAFETY, cleanAllergens, cleanSafety, summarizeLesson } from "@/lib/allergens";
-import { GRADES, LESSON_STATUS, LESSON_TONE, LOCATION, PLACE, STAGES, cleanPlaces, gradeLabel, newItemId } from "@/lib/lessons";
-import { LESSON_LOCATIONS, PLACES, type Lesson, type LessonItem, type LessonLocation, type LessonStatus, type Place } from "@/lib/types";
+import { GRADES, LESSON_STATUS, LESSON_TONE, PLACE, STAGES, cleanPlaces, gradeLabel, newItemId } from "@/lib/lessons";
+import { PLACES, type Lesson, type LessonItem, type LessonStatus, type Place } from "@/lib/types";
 
 // ---------------------------------------------------------------- read-only bits
 
@@ -211,20 +211,6 @@ export function GradePicker({ initial }: { initial: number[] }) {
   );
 }
 
-/** Where the lesson takes place: checkboxes named "locations" (one or more). */
-export function LocationPicker({ initial = [] }: { initial?: LessonLocation[] }) {
-  return (
-    <fieldset className="grade-picker">
-      <legend className="small">איפה המערך מתקיים?</legend>
-      <div className="row" style={{ gap: ".3rem 1.1rem" }}>
-        {LESSON_LOCATIONS.map((l) => (
-          <label key={l} className="check small"><input type="checkbox" name="locations" value={l} defaultChecked={initial.includes(l)} /> {LOCATION[l]}</label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 /** Science Park / Science Museum checkboxes named "places", for park and museum tasks. */
 export function PlacePicker({ initial = [] }: { initial?: Place[] }) {
   return (
@@ -241,18 +227,4 @@ export function PlaceTags({ places }: { places?: Place[] }) {
   const ps = cleanPlaces(places ?? []);
   if (!ps.length) return null;
   return <>{ps.map((p) => <span key={p} className={`badge ${p === "PARK" ? "green" : "purple"}`} style={{ marginInlineEnd: 4 }}>{PLACE[p]}</span>)}</>;
-}
-
-/** Tabs "all / labs / park / museum" for lesson lists, with counts. */
-export function LocationTabs({ value, onChange, lessons }: { value: string; onChange: (v: string) => void; lessons: Pick<Lesson, "locations">[] }) {
-  return (
-    <div className="tabs" style={{ marginBottom: ".6rem" }}>
-      <button type="button" className={`btn ${!value ? "" : "ghost"}`} onClick={() => onChange("")}>הכול ({lessons.length})</button>
-      {LESSON_LOCATIONS.map((x) => (
-        <button key={x} type="button" className={`btn ${value === x ? "" : "ghost"}`} onClick={() => onChange(x)}>
-          {LOCATION[x]} ({lessons.filter((l) => l.locations.includes(x)).length})
-        </button>
-      ))}
-    </div>
-  );
 }

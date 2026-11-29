@@ -70,7 +70,7 @@ async function main() {
   const food = { food: true };
   const lrv = (date: string, note: string, done = false) => ({ id: `r${++n}`, date, note, done, doneAt: done ? now : null });
   const lessonBase = {
-    locations: ["LABS"], durationMin: 90, goals: null, summary: null, startDate: day(-20), reviews: [] as object[], remindedReviewIds: [],
+    durationMin: 90, goals: null, summary: null, startDate: day(-20), reviews: [] as object[], remindedReviewIds: [],
     equipment: [] as object[], allergens: [] as string[], allergenOther: null, noKnownAllergens: false, safety: [] as string[],
     managerNotes: null, version: 0, lastSubmittedAt: null, lastProofId: null, reminderSentAt: null, createdAt: now, updatedAt: now,
   };
@@ -81,7 +81,7 @@ async function main() {
 
   // From the example file "המרות אנרגיה – חט"ב".
   await addLesson("energy", {
-    title: 'המרות אנרגיה – חט"ב', subject: "PHYSICS", kind: "RENOVATION", grades: [7, 8, 9], locations: ["LABS", "PARK"], ownerIds: [ids[0], ids[4]],
+    title: 'המרות אנרגיה – חט"ב', subject: "PHYSICS", kind: "RENOVATION", grades: [7, 8, 9], ownerIds: [ids[0], ids[4]],
     status: "IN_PROGRESS", dueDate: day(14),
     goals: "הכרת סוגי אנרגיה שונים. הבנת חוק שימור האנרגיה. מושגים: מקורות אנרגיה, גלגולי אנרגיה, זרם חשמלי, תגובה פולטת חום.",
     reviews: [lrv(day(-6), "רשימת ציוד מעודכנת", true), lrv(day(1), "טיוטה מלאה לבדיקת מנהלת"), lrv(day(10), "הרצה ניסיונית במעבדה")],
@@ -99,7 +99,7 @@ async function main() {
   });
   // A food lesson, already sent for review.
   await addLesson("kitchen", {
-    title: "כימיה במטבח – יסודי", subject: "CHEMISTRY", kind: "NEW", grades: [2, 3, 4], locations: ["MUSEUM"], ownerIds: [ids[2]], status: "SUBMITTED",
+    title: "כימיה במטבח – יסודי", subject: "CHEMISTRY", kind: "NEW", grades: [2, 3, 4], ownerIds: [ids[2]], status: "SUBMITTED",
     dueDate: day(5), version: 1, lastSubmittedAt: now - 3600_000,
     equipment: [
       it("קמח", "1 ק\"ג", food), it("חלב", "1 ליטר", food), it("ביצים", "6", food), it("חמאת בוטנים", "צנצנת", food),
@@ -114,9 +114,9 @@ async function main() {
     // Food without allergen info: sending is blocked until it's marked.
     equipment: [it("דבק PVA", "בקבוק"), it("בורקס", "כפית", hz), it("צבע מאכל", "3 צבעים", food)],
   });
-  await addLesson("static", { title: "חשמל סטטי", subject: "PHYSICS", kind: "NEW", grades: [3, 4, 5], locations: ["MUSEUM"], ownerIds: [ids[6]], status: "IDEA", dueDate: day(-3) });
+  await addLesson("static", { title: "חשמל סטטי", subject: "PHYSICS", kind: "NEW", grades: [3, 4, 5], ownerIds: [ids[6]], status: "IDEA", dueDate: day(-3) });
   await addLesson("cells", {
-    title: "מיקרוסקופיה – תאים", subject: "BIOLOGY", kind: "NEW", grades: [5, 6], ownerIds: [ids[8]], status: "ACTIVE", locations: ["LABS", "MUSEUM"],
+    title: "מיקרוסקופיה – תאים", subject: "BIOLOGY", kind: "NEW", grades: [5, 6], ownerIds: [ids[8]], status: "ACTIVE",
     equipment: [it("מיקרוסקופים", "10"), it("בצל", "2", food), it("זכוכיות נושא", "30", hz)],
     noKnownAllergens: true,
     safety: ["GLOVES"],

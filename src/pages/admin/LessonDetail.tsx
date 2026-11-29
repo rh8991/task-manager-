@@ -8,7 +8,7 @@ import { decideSubmission, deleteLesson, managerSubmit, orderLessonItem, setLess
 import { downloadLessonFile } from "@/lib/fileStore";
 import { mimeFor, formatSize } from "@/lib/files";
 import { submitBlocker } from "@/lib/allergens";
-import { LESSON_KIND, LESSON_STATUS, SUBJECT, cleanLocations, gradeLabel, locationLabel, withLessonDefaults } from "@/lib/lessons";
+import { LESSON_KIND, LESSON_STATUS, SUBJECT, gradeLabel, withLessonDefaults } from "@/lib/lessons";
 import { parseReviewField } from "@/lib/reviews";
 import { oneOf, optDate, optInt, optStr, str } from "@/lib/formdata";
 import { EQUIPMENT_STATUS, TASK_STATUS } from "@/lib/labels";
@@ -30,7 +30,7 @@ import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { useAct, useFlash, errorText } from "@/components/Flash";
 import { ReviewList, ReviewsEditor } from "@/components/Reviews";
-import { AllergenSafetyFields, EquipmentEditor, GradePicker, LessonStatusBadge, LocationPicker, SafetyTags, cleanItems, readAllergenSafety, readJsonField } from "@/components/LessonParts";
+import { AllergenSafetyFields, EquipmentEditor, GradePicker, LessonStatusBadge, SafetyTags, cleanItems, readAllergenSafety, readJsonField } from "@/components/LessonParts";
 
 export function LessonDetail() {
   const { id = "" } = useParams();
@@ -62,7 +62,6 @@ export function LessonDetail() {
       subject: oneOf(fd, "subject", SUBJECTS) ?? l.subject,
       kind: oneOf(fd, "kind", LESSON_KINDS) ?? l.kind,
       grades: fd.getAll("grades").map(Number),
-      locations: cleanLocations(fd.getAll("locations")),
       durationMin: optInt(fd, "durationMin") ?? 90,
       goals: optStr(fd, "goals"),
       summary: optStr(fd, "summary"),
@@ -142,7 +141,7 @@ export function LessonDetail() {
         <div>
           <h1 style={{ marginBottom: ".2rem" }}>{l.title}</h1>
           <div className="muted small">
-            {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]} · {gradeLabel(l.grades)} · {locationLabel(l.locations)} · {l.durationMin} דק'
+            {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]} · {gradeLabel(l.grades)} · {l.durationMin} דק'
           </div>
         </div>
         <div className="row">
@@ -234,7 +233,6 @@ export function LessonDetail() {
             <label>תאריך התחלה<input type="date" name="startDate" defaultValue={l.startDate ?? ""} /></label>
             <label>תאריך יעד סופי<input type="date" name="dueDate" defaultValue={l.dueDate ?? ""} /></label>
           </div>
-          <LocationPicker initial={l.locations} />
           <GradePicker initial={l.grades} />
           <fieldset style={{ border: "1px solid var(--line)", borderRadius: 8, padding: ".5rem .75rem" }}>
             <legend className="small" style={{ fontWeight: 600 }}>מדריכים שעובדים על המערך</legend>

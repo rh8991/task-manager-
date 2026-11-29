@@ -3,8 +3,8 @@ import { byId, useCollection } from "@/lib/data";
 import { formatDate, formatDateTime, todayLocal } from "@/lib/dates";
 import { createLesson } from "@/lib/lessonActions";
 import { ALLERGENS } from "@/lib/allergens";
-import { LESSON_KIND, LESSON_STATUS, STAGES, SUBJECT, cleanLocations, gradeLabel, locationLabel, isLessonLate, lessonStages, withLessonDefaults } from "@/lib/lessons";
-import { GradePicker, LocationPicker, LocationTabs } from "@/components/LessonParts";
+import { LESSON_KIND, LESSON_STATUS, STAGES, SUBJECT, gradeLabel, isLessonLate, lessonStages, withLessonDefaults } from "@/lib/lessons";
+import { GradePicker } from "@/components/LessonParts";
 import { nextReview } from "@/lib/reviews";
 import { checked, oneOf, optDate, str } from "@/lib/formdata";
 import { LESSON_KINDS, LESSON_STATUSES, SUBJECTS, type Lesson, type LessonSubmission, type Team, type Worker } from "@/lib/types";
@@ -38,7 +38,6 @@ export function LessonsPage() {
   const subject = sp.get("subject") ?? "";
   const owner = sp.get("owner") ?? "";
   const allergen = sp.get("allergen") ?? "";
-  const place = sp.get("place") ?? "";
   const stage = sp.get("stage") ?? "";
   const all = lessons.data.map((l) => withLessonDefaults(l));
   const list = all
@@ -48,7 +47,6 @@ export function LessonsPage() {
     .filter((l) => !subject || l.subject === subject)
     .filter((l) => !owner || l.ownerIds.includes(owner))
     .filter((l) => !allergen || l.allergens.includes(allergen))
-    .filter((l) => !place || l.locations.includes(place as never))
     .filter((l) => !stage || lessonStages(l.grades).includes(stage as never))
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.title.localeCompare(b.title, "he"));
   const count = (s: Lesson["status"]) => all.filter((l) => l.status === s).length;
@@ -60,7 +58,6 @@ export function LessonsPage() {
       subject: oneOf(fd, "subject", SUBJECTS) ?? "MULTI",
       kind: oneOf(fd, "kind", LESSON_KINDS) ?? "NEW",
       grades: fd.getAll("grades").map(Number),
-      locations: cleanLocations(fd.getAll("locations")),
       durationMin: 90,
       goals: null,
       summary: null,
@@ -116,7 +113,6 @@ export function LessonsPage() {
             <label>תאריך התחלה<input type="date" name="startDate" /></label>
             <label>תאריך יעד סופי<input type="date" name="dueDate" /></label>
           </div>
-          <LocationPicker />
           <GradePicker initial={[]} />
           <fieldset style={{ border: "1px solid var(--line)", borderRadius: 8, padding: ".5rem .75rem" }}>
             <legend className="small" style={{ fontWeight: 600 }}>מדריכים שעובדים על המערך</legend>
@@ -132,7 +128,6 @@ export function LessonsPage() {
         </ActForm>
       </details>
 
-      <LocationTabs value={place} onChange={(v) => setFilter("place", v)} lessons={all.filter((l) => l.status !== "ARCHIVED")} />
       <div className="card row">
         <select aria-label="סטטוס" value={status} onChange={(e) => setFilter("status", e.target.value)} style={{ maxWidth: 190 }}>
           <option value="working">בעבודה (לא אושרו)</option>
@@ -179,7 +174,7 @@ export function LessonsPage() {
                     <tr key={l.id} className={late ? "overdue" : ""}>
                       <td>
                         <Link to={`/admin/lessons/${l.id}`}><strong>{l.title}</strong></Link>
-                        <div className="muted small">{locationLabel(l.locations)} · {SUBJECT[l.subject]} · {gradeLabel(l.grades)} · {LESSON_KIND[l.kind]}</div>
+                        <div className="muted small">{SUBJECT[l.subject]} · {gradeLabel(l.grades)} · {LESSON_KIND[l.kind]}</div>
                       </td>
                       <td>{l.ownerIds.map((id) => workerMap.get(id)?.name).filter(Boolean).join(", ") || <span className="muted">לא שויך</span>}</td>
                       <td><LessonStatusBadge status={l.status} /></td>

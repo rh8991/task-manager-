@@ -1,4 +1,4 @@
-import { LESSON_LOCATIONS, PLACES, type Lesson, type LessonItem, type LessonKind, type LessonLocation, type LessonStatus, type Place, type Subject, type Task } from "./types";
+import { PLACES, type Lesson, type LessonItem, type LessonKind, type LessonStatus, type Place, type Subject, type Task } from "./types";
 
 /** Labels and small helpers for lessons (מערכים). */
 export const LESSON_STATUS: Record<LessonStatus, string> = {
@@ -25,16 +25,13 @@ export const LESSON_TONE: Record<LessonStatus, string> = {
 export const INSTRUCTOR_STATUSES: LessonStatus[] = ["IDEA", "IN_PROGRESS"];
 
 export const SUBJECT: Record<Subject, string> = { CHEMISTRY: "כימיה", PHYSICS: "פיזיקה", BIOLOGY: "ביולוגיה", MULTI: "רב-תחומי" };
-export const LOCATION: Record<LessonLocation, string> = { LABS: "מעבדות", PARK: "פארק המדע", MUSEUM: "מוזיאון המדע" };
 /** Science Park / Science Museum (for park and museum tasks). */
 export const PLACE: Record<Place, string> = { PARK: "פארק המדע", MUSEUM: "מוזיאון המדע" };
 
 /** Valid, unique places in a fixed order. */
-export const cleanLocations = (xs: unknown[]): LessonLocation[] => LESSON_LOCATIONS.filter((l) => xs.includes(l));
 export const cleanPlaces = (xs: unknown[]): Place[] => PLACES.filter((p) => xs.includes(p));
 
-/** "מעבדות + פארק המדע", or "מקום לא נקבע". */
-export const locationLabel = (xs: LessonLocation[]) => cleanLocations(xs).map((l) => LOCATION[l]).join(" + ") || "מקום לא נקבע";
+
 // ---------------------------------------------------------------- park / museum tasks
 
 /** What a task belongs to: a lesson, the park and/or museum, or neither. */
@@ -53,12 +50,7 @@ export function matchesPlace(t: Pick<Task, "lessonId" | "places">, f: string): b
 
 export const placeLabel = (xs: Place[] | undefined) => cleanPlaces(xs ?? []).map((p) => PLACE[p]).join(" + ");
 
-/** Older lessons stored one place: "PARK_LAB" (the park), "MUSEUM" or "OTHER". */
-function lessonLocations(l: Partial<Lesson>): LessonLocation[] {
-  if (Array.isArray(l.locations)) return cleanLocations(l.locations);
-  if (l.location === "PARK_LAB") return ["PARK"];
-  return cleanLocations([l.location]);
-}
+
 export const LESSON_KIND: Record<LessonKind, string> = { NEW: "מערך חדש", RENOVATION: "שיפוץ מערך קיים" };
 
 export const GRADES = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "יב"];
@@ -182,7 +174,6 @@ export function withLessonDefaults<T extends Partial<Lesson>>(l: T): T & Lesson 
     ...l,
     ...lessonAllergens(l, oldItems),
     equipment: oldItems.map(cleanItem),
-    locations: lessonLocations(l),
     grades,
   } as T & Lesson;
 }

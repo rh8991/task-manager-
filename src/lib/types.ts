@@ -9,7 +9,7 @@ export const EQUIPMENT_STATUSES = ["PENDING", "APPROVED", "REJECTED", "ORDERED",
 export const MEETING_STATUSES = ["OPEN", "SCHEDULED", "DONE", "CANCELLED"] as const;
 
 export type TaskStatus = (typeof TASK_STATUSES)[number];
-/** Places a task can belong to (not lessons: those have their own locations). */
+/** Places a task can belong to (Science Park / Science Museum). Lessons have no place. */
 export const PLACES = ["PARK", "MUSEUM"] as const;
 export type Place = (typeof PLACES)[number];
 export type Priority = (typeof PRIORITIES)[number];
@@ -187,12 +187,9 @@ export type EmailLog = {
 
 export const LESSON_STATUSES = ["IDEA", "IN_PROGRESS", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "ACTIVE", "ARCHIVED"] as const;
 export const SUBJECTS = ["CHEMISTRY", "PHYSICS", "BIOLOGY", "MULTI"] as const;
-/** Where a lesson can take place in Technoda. A lesson may take place in several. */
-export const LESSON_LOCATIONS = ["LABS", "PARK", "MUSEUM"] as const;
 export const LESSON_KINDS = ["NEW", "RENOVATION"] as const;
 export type LessonStatus = (typeof LESSON_STATUSES)[number];
 export type Subject = (typeof SUBJECTS)[number];
-export type LessonLocation = (typeof LESSON_LOCATIONS)[number];
 export type LessonKind = (typeof LESSON_KINDS)[number];
 
 /** One line of the lesson's equipment list (what the lab prepares before each session). */
@@ -213,9 +210,6 @@ export type Lesson = {
   /** Older lessons stored a range instead of `grades`. */
   gradeFrom?: number;
   gradeTo?: number;
-  locations: LessonLocation[];
-  /** Older lessons stored a single place ("PARK_LAB" / "MUSEUM" / "OTHER"). */
-  location?: string;
   durationMin: number;
   kind: LessonKind;
   goals: string | null;

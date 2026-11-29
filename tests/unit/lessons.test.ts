@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allergenCheck, allergenNames, submitBlocker, summarizeLesson } from "@/lib/allergens";
 import { fileProblem, joinBytes, splitBytes } from "@/lib/files";
-import { gradeLabel, isLessonLate, lessonStages, locationLabel, matchesPlace, placeLabel, taskBelongs, withLessonDefaults } from "@/lib/lessons";
+import { gradeLabel, isLessonLate, lessonStages, matchesPlace, placeLabel, taskBelongs, withLessonDefaults } from "@/lib/lessons";
 import { lessonSubmittedEmail, statusReportRows } from "@/lib/lesson-emails";
 import type { Lesson, LessonItem } from "@/lib/types";
 
@@ -113,7 +113,7 @@ describe("lesson helpers", () => {
 
 describe("status report sent with the lesson file", () => {
   const lesson = withLessonDefaults({
-    title: "המרות אנרגיה", status: "IN_PROGRESS", location: "PARK_LAB", grades: [7, 8, 9], dueDate: "2026-11-30",
+    title: "המרות אנרגיה", status: "IN_PROGRESS", grades: [7, 8, 9], dueDate: "2026-11-30",
     reviews: [
       { id: "a", date: "2026-11-10", note: "טיוטה", done: true, doneAt: 1 },
       { id: "b", date: "2026-11-25", note: "הרצה", done: false, doneAt: null },
@@ -125,7 +125,7 @@ describe("status report sent with the lesson file", () => {
     expect(rows["תאריך יעד סופי"]).toBe("30/11/2026 (עוד 8 ימים)");
     expect(rows["ביקורות"]).toBe("1 מתוך 2 בוצעו · הבאה: 25/11/2026 – הרצה");
     expect(rows["רשימת ציוד"]).toBe("2 פריטים · צריך להזמין: מגנזיום (2)");
-    expect(rows["מקום וגיל"]).toBe("פארק המדע · חטיבת ביניים");
+    expect(rows["גיל"]).toBe("חטיבת ביניים");
     expect(rows["מה הושלם"]).toBe("כל ההדגמות");
     expect(rows["חסמים / צריך מהמנהל"]).toBeUndefined();
     expect(Object.fromEntries(statusReportRows(lesson, null, "2026-12-03"))["תאריך יעד סופי"]).toContain("באיחור של 3 ימים");
@@ -145,13 +145,9 @@ describe("status report sent with the lesson file", () => {
 });
 
 describe("places: lessons vs. park / museum tasks", () => {
-  it("lessons can take place in several places; old single places are converted", () => {
-    expect(withLessonDefaults({ location: "PARK_LAB" }).locations).toEqual(["PARK"]);
-    expect(withLessonDefaults({ location: "MUSEUM" }).locations).toEqual(["MUSEUM"]);
-    expect(withLessonDefaults({ location: "OTHER" }).locations).toEqual([]);
-    expect(withLessonDefaults({ locations: ["MUSEUM", "LABS", "X" as never] }).locations).toEqual(["LABS", "MUSEUM"]);
-    expect(locationLabel(["PARK", "LABS"])).toBe("מעבדות + פארק המדע");
-    expect(locationLabel([])).toBe("מקום לא נקבע");
+  it("lessons have no place; an old stored place does not break reading", () => {
+    const l = withLessonDefaults({ title: "x", location: "PARK_LAB" } as unknown as Partial<Lesson>);
+    expect(l.title).toBe("x");
   });
   it("a task belongs to a lesson, to the park and/or museum, or is general", () => {
     const park = { lessonId: null, places: ["PARK" as const] };

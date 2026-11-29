@@ -4,7 +4,7 @@ import { useCollection } from "@/lib/data";
 import { formatDate, formatDateTime, todayLocal } from "@/lib/dates";
 import { submitBlocker } from "@/lib/allergens";
 import { formatSize, MAX_FILE_SIZE } from "@/lib/files";
-import { INSTRUCTOR_STATUSES, LESSON_KIND, LESSON_STATUS, SUBJECT, gradeLabel, locationLabel, isLessonLate, withLessonDefaults } from "@/lib/lessons";
+import { INSTRUCTOR_STATUSES, LESSON_KIND, LESSON_STATUS, SUBJECT, gradeLabel, isLessonLate, withLessonDefaults } from "@/lib/lessons";
 import { askManager, saveMyLesson, setMyLessonStatus, submitMyLesson, type Who } from "@/lib/workerLessonActions";
 import { optStr, str } from "@/lib/formdata";
 import type { Lesson, LessonItem, LessonStatus, LessonSubmission, WithId } from "@/lib/types";
@@ -120,7 +120,7 @@ function MyLesson({ lesson: l, who }: { lesson: WithId<Lesson>; who: Who }) {
         <LessonStatusBadge status={l.status} />
       </div>
       <div className="muted small">
-        {locationLabel(l.locations)} · {gradeLabel(l.grades)} · {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]}
+        {gradeLabel(l.grades)} · {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]}
       </div>
       <div className="small">
         יעד סופי: <strong className={late ? "danger-text" : ""}>{formatDate(l.dueDate) || "לא נקבע"}{late && " (באיחור)"}</strong>
