@@ -19,11 +19,17 @@ export type MeetingStatus = (typeof MEETING_STATUSES)[number];
 /** Every document read from Firestore carries its id. */
 export type WithId<T> = T & { id: string };
 
-/** Another department (lab, maintenance…). Manager only: instructors never see teams. */
+/**
+ * Another team the program works with (lab, maintenance…). Teams get no tasks: the manager works
+ * with them (equipment orders, meetings). Manager only: instructors never see teams.
+ */
 export type Team = { name: string; contactName?: string | null; contactEmail?: string | null; notes?: string | null; createdAt: number };
 
-/** Public part of a worker (shown on the shared board). */
-export type Worker = { name: string; teamId: string | null; active: boolean; createdAt: number };
+/**
+ * An instructor of the science program (all workers are instructors; there are no departments).
+ * Older documents may still carry `teamId`: it is ignored.
+ */
+export type Worker = { name: string; active: boolean; createdAt: number };
 
 /** Private part of a worker: only the manager (and the mailer) can read it. */
 export type WorkerPrivate = { email: string; token?: string };
@@ -64,7 +70,7 @@ export type Task = {
   assigneeId: string | null;
   /** Lesson this task belongs to (null = a park / museum task, or a general one). */
   lessonId?: string | null;
-  /** Department (team) the task is for, even without a specific worker. */
+  /** Older tasks could be given to a team; that is gone (cleared on the next save). */
   teamId?: string | null;
   /**
    * Science Park and/or Science Museum task (e.g. filming videos for exhibits). Not related to

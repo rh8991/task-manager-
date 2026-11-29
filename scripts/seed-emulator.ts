@@ -51,7 +51,7 @@ async function main() {
   for (const [i, name] of names.entries()) {
     const email = i === 0 ? "dana@example.com" : i === 1 ? "yossi@example.com" : `instructor${i + 1}@example.com`;
     const ref = db.collection("workers").doc();
-    await ref.set({ name, teamId: null, active: true, createdAt: now });
+    await ref.set({ name, active: true, createdAt: now });
     await db.doc(`workerPrivate/${ref.id}`).set({ email });
     await db.doc(`members/${email}`).set({ workerId: ref.id, active: true });
     ids.push(ref.id);
@@ -142,8 +142,6 @@ async function main() {
   await db.collection("tasks").add({ ...tb, title: "צילום סרטונים למוצגי האנרגיה", assigneeId: ids[3], projectId: null, places: ["PARK"], dueDate: day(12) });
   await db.collection("tasks").add({ ...tb, title: "ניסוח מחדש של הסברים למוצגים בקומה 2", assigneeId: ids[5], places: ["MUSEUM"], dueDate: day(20) });
   await db.collection("tasks").add({ ...tb, title: "עדכון הוראות הבטיחות למבקרים", assigneeId: null, places: ["PARK", "MUSEUM"], priority: "HIGH", dueDate: day(7) });
-  await db.collection("tasks").add({ ...tb, title: "תיקון מנדף במעבדה 2", assigneeId: null, projectId: null, teamId: teamIds["אחזקה"], priority: "HIGH", dueDate: day(3) });
-  await db.collection("tasks").add({ ...tb, title: "להזמין פסי מגנזיום", assigneeId: null, projectId: null, teamId: teamIds["מעבדה"], lessonId: lessons.energy, dueDate: day(6) });
   await db.collection("tasks").add({ ...tb, title: "הרצה ניסיונית של התחרות", assigneeId: ids[0], lessonId: lessons.energy, status: "IN_PROGRESS", dueDate: day(2) });
   await db.collection("tasks").add({ ...tb, title: "מצגת פתיחה למערך", assigneeId: ids[0], lessonId: lessons.energy, dueDate: day(-1), priority: "HIGH" });
   await db.collection("tasks").add({ ...tb, title: "עדכון שלטי ההכוונה במוזיאון", assigneeId: ids[2], places: ["MUSEUM"], dueDate: day(8) });

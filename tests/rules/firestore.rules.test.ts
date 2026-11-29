@@ -38,7 +38,7 @@ beforeEach(async () => {
     const db = ctx.firestore();
     await setDoc(doc(db, "admins/boss"), { email: "boss@example.com" });
     for (const [id, name] of [["w1", "Dana"], ["w2", "Yossi"], ["w3", "Gone"]]) {
-      await setDoc(doc(db, `workers/${id}`), { name, teamId: null, active: id !== "w3", createdAt: now });
+      await setDoc(doc(db, `workers/${id}`), { name, active: id !== "w3", createdAt: now });
     }
     await setDoc(doc(db, "members/dana@example.com"), { workerId: "w1", active: true });
     await setDoc(doc(db, "members/yossi@example.com"), { workerId: "w2", active: true });

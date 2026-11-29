@@ -7,7 +7,7 @@ import { LESSON_KIND, LESSON_STATUS, STAGES, SUBJECT, gradeLabel, isLessonLate, 
 import { GradePicker } from "@/components/LessonParts";
 import { nextReview } from "@/lib/reviews";
 import { checked, oneOf, optDate, str } from "@/lib/formdata";
-import { LESSON_KINDS, LESSON_STATUSES, SUBJECTS, type Lesson, type LessonSubmission, type Team, type Worker } from "@/lib/types";
+import { LESSON_KINDS, LESSON_STATUSES, SUBJECTS, type Lesson, type LessonSubmission, type Worker } from "@/lib/types";
 import { Stat } from "@/components/ui";
 import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -22,17 +22,14 @@ export function LessonsPage() {
   const today = todayLocal();
   const lessons = useCollection<Lesson>("lessons");
   const workers = useCollection<Worker>("workers");
-  const teams = useCollection<Team>("teams");
   const subs = useCollection<LessonSubmission>("lessonSubmissions", { orderBy: ["submittedAt", "desc"], limit: 300 });
   const workerMap = byId(workers.data);
   const lastSub = new Map<string, LessonSubmission>();
   for (const s of subs.data) if (!lastSub.has(s.lessonId)) lastSub.set(s.lessonId, s);
 
-  // Instructors first (team named "מדריכים"), then everyone else.
-  const instructorsTeam = teams.data.find((t) => t.name.includes("מדריכ"));
   const active = workers.data
     .filter((w) => w.active)
-    .sort((a, b) => Number(b.teamId === instructorsTeam?.id) - Number(a.teamId === instructorsTeam?.id) || a.name.localeCompare(b.name, "he"));
+    .sort((a, b) => a.name.localeCompare(b.name, "he"));
 
   const status = sp.get("status") ?? "working";
   const subject = sp.get("subject") ?? "";

@@ -1,22 +1,20 @@
 import { Link } from "react-router";
 import { useCollection } from "@/lib/data";
 import { deleteTeam, saveTeam } from "@/lib/actions";
-import type { MeetingRequest, Task, Team } from "@/lib/types";
+import type { MeetingRequest, Team } from "@/lib/types";
 import { optStr, str } from "@/lib/formdata";
 import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { useAct } from "@/components/Flash";
-import { OPEN_TASKS } from "@/lib/queries";
 
 /**
  * Other teams (מעבדה, אחזקה…). Manager only: the work with other teams goes through the manager
- * (equipment orders with the lab, meetings, department tasks). Instructors never see this.
+ * (equipment orders with the lab, meetings). Teams get no tasks. Instructors never see this.
  */
 export function TeamsPage() {
   const act = useAct();
   const teams = useCollection<Team>("teams");
   const meetings = useCollection<MeetingRequest>("meetings", { where: ["status", "in", ["OPEN", "SCHEDULED"]] });
-  const tasks = useCollection<Task>("tasks", OPEN_TASKS);
   const list = [...teams.data].sort((a, b) => a.name.localeCompare(b.name, "he"));
   const read = (fd: FormData) => ({
     name: str(fd, "name"),
@@ -40,7 +38,7 @@ export function TeamsPage() {
     <>
       <h1>צוותים</h1>
       <p className="muted" style={{ marginTop: "-.5rem" }}>
-        הצוותים שהמנהל עובד מולם – למשל מעבדה (ציוד) ואחזקה (טיפול טכני ולוגיסטי). רק המנהל רואה אותם.
+        הצוותים שתכנית המדעים עובדת מולם – למשל מעבדה (ציוד) ואחזקה (טיפול טכני ולוגיסטי). העבודה מולם עוברת דרך המנהל/ת: הזמנות ציוד ופגישות, לא משימות. רק המנהל/ת רואה אותם.
       </p>
 
       <details className="card" open={(!teams.loading && list.length === 0) || undefined}>
@@ -59,7 +57,6 @@ export function TeamsPage() {
       <div className="grid grid-2">
         {list.map((t) => {
           const m = meetings.data.filter((x) => x.withTeamId === t.id);
-          const k = tasks.data.filter((x) => x.teamId === t.id);
           return (
             <section key={t.id} className="card">
               <h2 style={{ marginBottom: ".2rem" }}>{t.name}</h2>
@@ -69,7 +66,7 @@ export function TeamsPage() {
               </div>
               {t.notes && <p className="pre small">{t.notes}</p>}
               <div className="small" style={{ margin: ".5rem 0" }}>
-                <Link to="/admin/meetings">{m.length} פגישות פתוחות</Link> · <Link to={`/admin/tasks?team=${t.id}`}>{k.length} משימות פתוחות</Link>
+                <Link to="/admin/meetings">{m.length} פגישות פתוחות</Link>
               </div>
               <details>
                 <summary className="small">עריכה</summary>

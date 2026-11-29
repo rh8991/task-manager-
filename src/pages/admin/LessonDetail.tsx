@@ -114,7 +114,6 @@ export function LessonDetail() {
       dueDate: optDate(fd, "dueDate"),
       projectId: null,
       assigneeId: optStr(fd, "assigneeId"),
-      teamId: optStr(fd, "teamId"),
       lessonId: l.id,
       reviews: [],
     });
@@ -282,7 +281,6 @@ export function LessonDetail() {
                 <li key={t.id}>
                   <Link to={`/admin/tasks/${t.id}`}>{t.title}</Link>{" "}
                   <span className="muted small">
-                    {t.teamId && `· ${teamMap.get(t.teamId)?.name ?? ""} `}
                     {t.assigneeId && `· ${workerMap.get(t.assigneeId)?.name ?? ""} `}
                     {t.dueDate && `· ${formatDate(t.dueDate)}`}
                   </span>{" "}
@@ -292,17 +290,10 @@ export function LessonDetail() {
             </ul>
           )}
           <ActForm action={onTask} className="stack" style={{ marginTop: ".75rem" }}>
-            <input name="title" required placeholder="משימה חדשה (למשל: להזמין מגנזיום, לתקן מנדף)" />
+            <input name="title" required placeholder="משימה חדשה למדריך/ה (למשל: לעדכן את דף ההדגמות)" />
             <div className="fields">
               <label>
-                מחלקה
-                <select name="teamId" defaultValue={dept("מעבדה")?.id ?? ""}>
-                  <option value="">— ללא —</option>
-                  {teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-              </label>
-              <label>
-                עובד/ת (לא חובה)
+                מדריך/ה (לא חובה)
                 <select name="assigneeId" defaultValue="">
                   <option value="">— ללא —</option>
                   {active.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}

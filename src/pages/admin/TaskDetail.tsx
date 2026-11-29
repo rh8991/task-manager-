@@ -6,7 +6,7 @@ import { PRIORITY, TASK_STATUS } from "@/lib/labels";
 import { deleteTask, resendTaskEmail, setReviewDone, updateTask } from "@/lib/actions";
 import { parseReviewField } from "@/lib/reviews";
 import { ReviewList, ReviewsEditor } from "@/components/Reviews";
-import { PRIORITIES, TASK_STATUSES, type Lesson, type Task, type TaskUpdate, type Team, type Worker } from "@/lib/types";
+import { PRIORITIES, TASK_STATUSES, type Lesson, type Task, type TaskUpdate, type Worker } from "@/lib/types";
 import { oneOf, optDate, optStr, str } from "@/lib/formdata";
 import { Badge, Options } from "@/components/ui";
 import { useAct } from "@/components/Flash";
@@ -19,7 +19,6 @@ export function TaskDetail() {
   const navigate = useNavigate();
   const task = useDocument<Task>(`tasks/${id}`);
   const workers = useCollection<Worker>("workers");
-  const teams = useCollection<Team>("teams");
   const lessons = useCollection<Lesson>("lessons");
   const updates = useCollection<TaskUpdate>("taskUpdates", { where: ["taskId", "==", id] });
 
@@ -40,12 +39,11 @@ export function TaskDetail() {
       dueDate: optDate(fd, "dueDate"),
       projectId: t.projectId ?? null,
       assigneeId: optStr(fd, "assigneeId"),
-      teamId: optStr(fd, "teamId"),
       ...readTaskBelongs(fd),
       comment: optStr(fd, "comment"),
       reviews: parseReviewField(fd.get("reviews")),
     });
-    return reassigned ? "המשימה עודכנה. העובד/ת החדש/ה יקבל/תקבל מייל בדקות הקרובות." : "המשימה עודכנה";
+    return reassigned ? "המשימה עודכנה. המדריך/ה החדש/ה יקבל/תקבל מייל בדקות הקרובות." : "המשימה עודכנה";
   });
   const onToggleReview = act(
     (r: { id: string; done: boolean }) => setReviewDone(t.id, r.id, !r.done),
@@ -84,18 +82,11 @@ export function TaskDetail() {
             <label>תיאור<textarea name="description" defaultValue={t.description ?? ""} /></label>
             <div className="fields">
               <label>
-                עובד/ת אחראי/ת
+                מדריך/ה אחראי/ת
                 <select name="assigneeId" defaultValue={t.assigneeId ?? ""}>
                   <option value="">— ללא —</option>
                   {assignee && !assignee.active && <option value={assignee.id}>{assignee.name} (לא פעיל/ה)</option>}
                   {workers.data.filter((w) => w.active).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
-              </label>
-              <label>
-                מחלקה
-                <select name="teamId" defaultValue={t.teamId ?? ""}>
-                  <option value="">— ללא —</option>
-                  {teams.data.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
               </label>
               <label>סטטוס<select name="status" defaultValue={t.status}><Options map={TASK_STATUS} /></select></label>
@@ -107,7 +98,7 @@ export function TaskDetail() {
             <label>הערה להיסטוריה (לא חובה)<input name="comment" placeholder="למשל: הוחלט לדחות בשבוע" /></label>
             <div className="row">
               <SubmitButton>שמירה</SubmitButton>
-              <span className="muted small">שינוי אחראי שולח מייל לעובד/ת החדש/ה.</span>
+              <span className="muted small">שינוי אחראי שולח מייל למדריך/ה החדש/ה.</span>
             </div>
           </ActForm>
         </section>
