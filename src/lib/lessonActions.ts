@@ -5,19 +5,18 @@ import { fail, newRef, queue } from "./actions";
 import { mergeReviews, validateReviews, type ReviewRow } from "./reviews";
 import { submitBlocker } from "./allergens";
 import { adminBatch, uploadLessonFile } from "./fileStore";
-import type { EquipmentRequest, Lesson, LessonActivity, LessonItem, LessonStatus, LessonSubmission } from "./types";
+import type { EquipmentRequest, Lesson, LessonItem, LessonStatus, LessonSubmission } from "./types";
 
 /** Manager actions for lessons (מערכים). firestore.rules allow them only for admins. */
 
 export type LessonInput = Pick<
   Lesson,
-  "title" | "subject" | "grades" | "location" | "durationMin" | "kind" | "goals" | "summary" | "ownerIds" | "startDate" | "dueDate"
+  | "title" | "subject" | "grades" | "location" | "durationMin" | "kind" | "goals" | "summary" | "ownerIds" | "startDate" | "dueDate"
+  | "allergens" | "allergenOther" | "noKnownAllergens" | "safety"
 > & {
   status: LessonStatus;
   reviews: ReviewRow[];
-  activities: LessonActivity[];
   equipment: LessonItem[];
-  safety: string[];
 };
 
 function check(input: LessonInput) {
@@ -66,6 +65,8 @@ export async function updateLesson(id: string, input: LessonInput): Promise<numb
     grades: cleanGrades(input.grades),
     gradeFrom: deleteField(),
     gradeTo: deleteField(),
+    activities: deleteField(), // "parts of the lesson" were removed
+
     title: input.title.trim(),
     reviews: mergeReviews(input.reviews, before.reviews),
     reminderSentAt: input.dueDate !== before.dueDate ? null : before.reminderSentAt,
@@ -142,7 +143,7 @@ export async function orderLessonItem(lesson: Lesson & { id: string }, item: Les
     quantity: Number.isFinite(qty) && qty > 0 ? qty : 1,
     link: null,
     estCost: null,
-    notes: `עבור המערך "${lesson.title}"${item.quantity && !/^\d+$/.test(item.quantity) ? ` · כמות: ${item.quantity}` : ""}${item.notes ? ` · ${item.notes}` : ""}`,
+    notes: `עבור המערך "${lesson.title}"${item.quantity && !/^\d+$/.test(item.quantity) ? ` · כמות: ${item.quantity}` : ""}`,
     neededBy: lesson.dueDate,
     status: "APPROVED",
     managerNote: null,

@@ -1,7 +1,7 @@
 import { formatDate } from "./dates";
 import { C, esc, layout } from "./email-templates";
-import { HAZARD_ICON, HAZARDS, SAFETY, allergenNames, summarizeLesson } from "./allergens";
-import { ACTIVITY_KIND, LESSON_KIND, LESSON_STATUS, LOCATION, SUBJECT, gradeLabel } from "./lessons";
+import { SAFETY, summarizeLesson } from "./allergens";
+import { LESSON_KIND, LESSON_STATUS, LOCATION, SUBJECT, gradeLabel } from "./lessons";
 import { sortedReviews } from "./reviews";
 import type { Lesson } from "./types";
 
@@ -9,12 +9,11 @@ import type { Lesson } from "./types";
 
 function safetyBlock(lesson: Lesson): { html: string; text: string } {
   const s = summarizeLesson(lesson);
-  const names = allergenNames(s);
   const lines: string[] = [];
   if (s.food) lines.push("⚠ המערך כולל מזון");
-  if (names.length) lines.push(`אלרגנים: ${names.join(", ")}`);
-  if (s.itemsMissingAllergenInfo.length) lines.push(`חסר מידע על אלרגנים: ${s.itemsMissingAllergenInfo.map((i) => i.name).join(", ")}`);
-  if (s.hazards.length) lines.push(`חומרים מסוכנים: ${s.hazards.map((h) => `${HAZARD_ICON[h]} ${HAZARDS[h]}`).join(", ")}`);
+  if (s.allergens.length) lines.push(`אלרגנים: ${s.allergens.join(", ")}`);
+  if (s.missingInfo) lines.push("חסר מידע על אלרגנים");
+  if (s.hazardous.length) lines.push(`חומרים מסוכנים: ${s.hazardous.join(", ")}`);
   if (lesson.safety.length) lines.push(`בטיחות: ${lesson.safety.map((x) => SAFETY[x]).join(", ")}`);
   if (!lines.length) return { html: "", text: "" };
   return {
@@ -37,7 +36,7 @@ export type SubmissionReport = { done: string | null; next: string | null; block
 
 /**
  * The status report sent with a lesson file: status, deadline, review dates, equipment,
- * allergens / hazards, and what the instructor wrote (done / next / blockers).
+ * allergens / hazardous items, and what the instructor wrote (done / next / blockers).
  * Pure function (unit-tested): rows of [label, value].
  */
 export function statusReportRows(lesson: Lesson, report: SubmissionReport, today: string): [string, string][] {
@@ -55,7 +54,6 @@ export function statusReportRows(lesson: Lesson, report: SubmissionReport, today
     const next = reviews.find((r) => !r.done);
     rows.push(["ביקורות", `${done} מתוך ${reviews.length} בוצעו${next ? ` · הבאה: ${formatDate(next.date)}${next.note ? ` – ${next.note}` : ""}` : ""}`]);
   }
-  if (lesson.activities.length) rows.push(["חלקי המערך", lesson.activities.map((x) => `${ACTIVITY_KIND[x.kind]}: ${x.title}`).join(" · ")]);
   const toOrder = lesson.equipment.filter((i) => i.toOrder);
   rows.push(["רשימת ציוד", `${lesson.equipment.length} פריטים${toOrder.length ? ` · צריך להזמין: ${toOrder.map((i) => i.name + (i.quantity ? ` (${i.quantity})` : "")).join(", ")}` : ""}`]);
   if (report?.done) rows.push(["מה הושלם", report.done]);
@@ -150,7 +148,7 @@ export function lessonAssignedEmail(p: { workerName: string; lesson: Lesson; own
   const body = `<p>שלום ${esc(p.workerName)},</p>
 <p>שויכת לעבודה על המערך <strong>${esc(p.lesson.title)}</strong> (${esc(LESSON_KIND[p.lesson.kind])}).</p>
 ${details(p.lesson, p.ownerNames)}
-<p>בעמוד האישי שלך אפשר לעדכן את רשימת הציוד, האלרגנים וחלקי המערך, ולשלוח את קובץ המערך לבדיקה.</p>`;
+<p>בעמוד האישי שלך אפשר לעדכן את רשימת הציוד, האלרגנים והבטיחות, ולשלוח את קובץ המערך לבדיקה.</p>`;
   const text = `שלום ${p.workerName},\nשויכת לעבודה על המערך "${p.lesson.title}".\nתאריך יעד: ${p.lesson.dueDate ? formatDate(p.lesson.dueDate) : "לא נקבע"}\n\n${p.personalUrl}`;
   return { subject, html: layout(subject, body, [{ label: "לעמוד שלי", href: p.personalUrl }]), text };
 }

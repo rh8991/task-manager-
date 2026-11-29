@@ -93,7 +93,7 @@ Nothing is visible without signing in.
 
 ## Science program: lessons (מערכים)
 1. On **מערכים** (manager panel), click **+ מערך חדש** (new lesson). The assigned instructors get an email.
-2. In the lesson page, add the parts of the lesson, the **equipment list** (or paste it: one item per line), mark **allergens** and **hazards**, and the review dates.
+2. In the lesson page, add the **equipment list** (or paste it: one item per line) and mark food, hazardous items and items to order. Mark the lesson's **allergens** (or "no known allergens") and **safety** requirements, and the review dates.
 3. Instructors work on it from **המערכים שלי** (my lessons), and **send the file for review** with a status report. You get the file attached to an email, then approve it or return it with notes in the lesson page.
 4. Order equipment for a lesson with **בקשת הזמנה** (order request) next to items marked "צריך להזמין" (to order). Record meetings with the lab or other teams under **פגישות נדרשות על המערך** (meetings needed for the lesson).
 5. The lab prints the equipment checklist from the lesson page. Before a group arrives, check allergies at **בודק אלרגיות** (allergy checker).

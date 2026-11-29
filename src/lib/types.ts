@@ -181,32 +181,19 @@ export const LESSON_STATUSES = ["IDEA", "IN_PROGRESS", "SUBMITTED", "CHANGES_REQ
 export const SUBJECTS = ["CHEMISTRY", "PHYSICS", "BIOLOGY", "MULTI"] as const;
 export const LESSON_LOCATIONS = ["PARK_LAB", "MUSEUM", "OTHER"] as const;
 export const LESSON_KINDS = ["NEW", "RENOVATION"] as const;
-export const ACTIVITY_KINDS = ["DEMO", "HANDS_ON", "PRESENTATION", "DIGITAL", "COMPETITION", "DISCUSSION"] as const;
-export const ITEM_FOR = ["INSTRUCTOR", "PER_GROUP", "PER_STUDENT"] as const;
-
 export type LessonStatus = (typeof LESSON_STATUSES)[number];
 export type Subject = (typeof SUBJECTS)[number];
 export type LessonLocation = (typeof LESSON_LOCATIONS)[number];
 export type LessonKind = (typeof LESSON_KINDS)[number];
-export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
-export type ItemFor = (typeof ITEM_FOR)[number];
-
-/** One part of the lesson: a demo, a hands-on activity, a presentation… */
-export type LessonActivity = { id: string; kind: ActivityKind; title: string };
 
 /** One line of the lesson's equipment list (what the lab prepares before each session). */
 export type LessonItem = {
   id: string;
   name: string;
   quantity: string; // free text: "2", "2-3", "500 מ\"ל"
-  for: ItemFor;
   food: boolean;
-  allergens: string[]; // codes from ALLERGENS (src/lib/allergens.ts)
-  allergenOther: string | null; // free text when "OTHER" is chosen
-  noKnownAllergens: boolean; // explicitly confirmed for food items
-  hazards: string[]; // codes from HAZARDS
+  hazardous: boolean;
   toOrder: boolean;
-  notes: string | null;
 };
 
 export type Lesson = {
@@ -228,8 +215,12 @@ export type Lesson = {
   dueDate: string | null; // final deadline
   reviews?: Review[];
   remindedReviewIds?: string[];
-  activities: LessonActivity[];
   equipment: LessonItem[];
+  /** Allergens of the whole lesson: codes from ALLERGENS (src/lib/allergens.ts). */
+  allergens: string[];
+  allergenOther: string | null; // free text, e.g. "קיווי"
+  /** Confirmed that the lesson's food has no known allergens. */
+  noKnownAllergens: boolean;
   safety: string[]; // codes from SAFETY
   managerNotes: string | null; // last notes when changes were requested
   version: number; // number of the last submitted version (0 = never)

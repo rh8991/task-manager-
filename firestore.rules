@@ -175,7 +175,7 @@ service cloud.firestore {
     // ---------------------------------------------------------------- lessons (מערכים)
 
     // Every instructor can see all lessons. An instructor of the lesson may edit the equipment
-    // list, the parts of the lesson and safety, set the status to "idea" / "in progress", and
+    // list, allergens and safety, set the status to "idea" / "in progress", and
     // send it for review (status SUBMITTED together with version + 1). No deleting.
     match /lessons/{lessonId} {
       allow read: if staff();
@@ -185,9 +185,12 @@ service cloud.firestore {
         && myWorkerId() in resource.data.ownerIds
         && resource.data.status in ['IDEA', 'IN_PROGRESS', 'SUBMITTED', 'CHANGES_REQUESTED']
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['equipment', 'activities', 'safety', 'status', 'version', 'lastSubmittedAt', 'updatedAt'])
+          .hasOnly(['equipment', 'allergens', 'allergenOther', 'noKnownAllergens', 'safety', 'status', 'version', 'lastSubmittedAt', 'updatedAt'])
         && request.resource.data.equipment is list && request.resource.data.equipment.size() <= 200
-        && request.resource.data.activities is list && request.resource.data.activities.size() <= 50
+        && request.resource.data.get('allergens', []) is list && request.resource.data.get('allergens', []).size() <= 20
+        && (request.resource.data.get('allergenOther', null) == null
+            || (request.resource.data.allergenOther is string && request.resource.data.allergenOther.size() <= 100))
+        && request.resource.data.get('noKnownAllergens', false) is bool
         && request.resource.data.safety is list && request.resource.data.safety.size() <= 20
         && (
           // unchanged status, or idea <-> in progress (also back to work after "returned")

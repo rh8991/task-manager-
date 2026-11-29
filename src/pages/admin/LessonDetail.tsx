@@ -7,7 +7,7 @@ import { MEETING_STATUS } from "@/lib/labels";
 import { decideSubmission, deleteLesson, managerSubmit, orderLessonItem, setLessonReviewDone, updateLesson } from "@/lib/lessonActions";
 import { downloadLessonFile } from "@/lib/fileStore";
 import { mimeFor, formatSize } from "@/lib/files";
-import { summarizeLesson, submitBlocker } from "@/lib/allergens";
+import { submitBlocker } from "@/lib/allergens";
 import { LESSON_KIND, LESSON_STATUS, LOCATION, SUBJECT, gradeLabel, withLessonDefaults } from "@/lib/lessons";
 import { parseReviewField } from "@/lib/reviews";
 import { oneOf, optDate, optInt, optStr, str } from "@/lib/formdata";
@@ -19,7 +19,6 @@ import {
   SUBJECTS,
   type EquipmentRequest,
   type Lesson,
-  type LessonActivity,
   type LessonItem,
   type LessonSubmission,
   type MeetingRequest,
@@ -32,7 +31,7 @@ import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { useAct, useFlash, errorText } from "@/components/Flash";
 import { ReviewList, ReviewsEditor } from "@/components/Reviews";
-import { GradePicker, LocationSelect, ActivitiesEditor, EquipmentEditor, LessonStatusBadge, SafetyChecks, SafetyTags, cleanActivities, cleanItems, readJsonField } from "@/components/LessonParts";
+import { AllergenSafetyFields, EquipmentEditor, GradePicker, LessonStatusBadge, LocationSelect, SafetyTags, cleanItems, readAllergenSafety, readJsonField } from "@/components/LessonParts";
 
 export function LessonDetail() {
   const { id = "" } = useParams();
@@ -53,7 +52,6 @@ export function LessonDetail() {
   const l = withLessonDefaults(lessonDoc.data);
   const workerMap = byId(workers.data);
   const teamMap = byId(teams.data);
-  const summary = summarizeLesson(l);
   const history = [...subs.data].sort((a, b) => b.submittedAt - a.submittedAt);
   const pending = history.find((s) => !s.decision);
   const active = workers.data.filter((w) => w.active || l.ownerIds.includes(w.id)).sort((a, b) => a.name.localeCompare(b.name, "he"));
@@ -74,9 +72,8 @@ export function LessonDetail() {
       startDate: optDate(fd, "startDate"),
       dueDate: optDate(fd, "dueDate"),
       reviews: parseReviewField(fd.get("reviews")),
-      activities: cleanActivities(readJsonField<LessonActivity>(fd, "activities")),
       equipment: cleanItems(readJsonField<LessonItem>(fd, "equipment")),
-      safety: fd.getAll("safety").map(String),
+      ...readAllergenSafety(fd),
     });
     return added ? `המערך נשמר. ${added} מדריכים חדשים יקבלו מייל.` : "המערך נשמר";
   });
@@ -251,12 +248,10 @@ export function LessonDetail() {
           <label>מטרות ומושגים<textarea name="goals" defaultValue={l.goals ?? ""} /></label>
           <label>תקציר<textarea name="summary" defaultValue={l.summary ?? ""} /></label>
           <ReviewsEditor initial={l.reviews} />
-          <h3 style={{ margin: ".5rem 0 0" }}>חלקי המערך</h3>
-          <ActivitiesEditor initial={l.activities} />
-          <h3 style={{ margin: ".5rem 0 0" }}>רשימת ציוד, אלרגנים וסכנות</h3>
+          <h3 style={{ margin: ".5rem 0 0" }}>רשימת ציוד</h3>
           <EquipmentEditor initial={l.equipment} />
-          <h3 style={{ margin: ".5rem 0 0" }}>בטיחות</h3>
-          <SafetyChecks initial={l.safety} suggested={summary.suggestedSafety} />
+          <h3 style={{ margin: ".5rem 0 0" }}>אלרגנים ובטיחות</h3>
+          <AllergenSafetyFields lesson={l} />
           <div className="row"><SubmitButton>שמירת המערך</SubmitButton></div>
         </ActForm>
       </section>

@@ -28,7 +28,7 @@ const task = (assigneeId: string | null, over: object = {}) => ({
 const lesson = (over: object = {}) => ({
   title: "המרות אנרגיה", subject: "PHYSICS", grades: [7, 8, 9], location: "PARK_LAB", durationMin: 90, kind: "NEW",
   goals: null, summary: null, ownerIds: ["w1"], status: "IDEA", startDate: null, dueDate: "2026-12-31",
-  activities: [], equipment: [], safety: [], managerNotes: null, version: 0, lastSubmittedAt: null, lastProofId: null,
+  equipment: [], allergens: [], allergenOther: null, noKnownAllergens: false, safety: [], managerNotes: null, version: 0, lastSubmittedAt: null, lastProofId: null,
   reminderSentAt: null, createdAt: now, updatedAt: now, ...over,
 });
 
@@ -108,6 +108,17 @@ describe("instructor: what they can change", () => {
   });
   it("edits the equipment list of their own lesson", async () => {
     await assertSucceeds(updateDoc(doc(dana(), "lessons/L1"), { equipment: [{ id: "i1", name: "מגנזיום" }], updatedAt: now + 1 }));
+  });
+  it("marks the allergens and safety of their own lesson", async () => {
+    const edit = { allergens: ["MILK"], allergenOther: "קיווי", noKnownAllergens: false, safety: ["GLOVES"], updatedAt: now + 1 };
+    await assertSucceeds(updateDoc(doc(dana(), "lessons/L1"), edit));
+    // An older lesson without the lesson-level fields.
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "lessons/L4"), lesson({ allergens: null, allergenOther: null, noKnownAllergens: null })));
+    await assertSucceeds(updateDoc(doc(dana(), "lessons/L4"), edit));
+    await assertFails(updateDoc(doc(dana(), "lessons/L1"), { allergens: "MILK" }));
+    await assertFails(updateDoc(doc(dana(), "lessons/L1"), { allergenOther: "x".repeat(101) }));
+    await assertFails(updateDoc(doc(dana(), "lessons/L1"), { noKnownAllergens: "yes" }));
+    await assertFails(updateDoc(doc(dana(), "lessons/L1"), { activities: [] }));
   });
   it("cannot approve or activate, or send for review without a new version", async () => {
     for (const status of ["APPROVED", "ACTIVE", "ARCHIVED", "CHANGES_REQUESTED"]) {

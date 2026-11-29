@@ -2,17 +2,17 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useCollection } from "@/lib/data";
 import { formatDate, formatDateTime, todayLocal } from "@/lib/dates";
-import { summarizeLesson, submitBlocker } from "@/lib/allergens";
+import { submitBlocker } from "@/lib/allergens";
 import { formatSize, MAX_FILE_SIZE } from "@/lib/files";
 import { INSTRUCTOR_STATUSES, LESSON_KIND, LESSON_STATUS, LOCATION, SUBJECT, gradeLabel, isLessonLate, withLessonDefaults } from "@/lib/lessons";
 import { askManager, saveMyLesson, setMyLessonStatus, submitMyLesson, type Who } from "@/lib/workerLessonActions";
 import { optStr, str } from "@/lib/formdata";
-import type { Lesson, LessonActivity, LessonItem, LessonStatus, LessonSubmission, WithId } from "@/lib/types";
+import type { Lesson, LessonItem, LessonStatus, LessonSubmission, WithId } from "@/lib/types";
 import { ActForm } from "./ActForm";
 import { SubmitButton } from "./SubmitButton";
 import { errorText, useAct, useFlash } from "./Flash";
 import { ReviewList } from "./Reviews";
-import { ActivitiesEditor, EquipmentEditor, LessonStatusBadge, SafetyChecks, SafetyTags, cleanActivities, cleanItems, readJsonField } from "./LessonParts";
+import { AllergenSafetyFields, EquipmentEditor, LessonStatusBadge, SafetyTags, cleanItems, readAllergenSafety, readJsonField } from "./LessonParts";
 
 /** "המערכים שלי" on the instructor's page. */
 export function MyLessons({ who }: { who: Who }) {
@@ -46,7 +46,6 @@ function MyLesson({ lesson: l, who }: { lesson: WithId<Lesson>; who: Who }) {
   const late = isLessonLate(l, todayLocal());
   const editable = !["APPROVED", "ACTIVE", "ARCHIVED"].includes(l.status);
   const blocker = submitBlocker(l);
-  const summary = summarizeLesson(l);
 
   const onStatus = act(async (status: LessonStatus) => {
     await setMyLessonStatus(l, status);
@@ -55,8 +54,7 @@ function MyLesson({ lesson: l, who }: { lesson: WithId<Lesson>; who: Who }) {
   const onSave = act(async (fd: FormData) => {
     await saveMyLesson(who, l, {
       equipment: cleanItems(readJsonField<LessonItem>(fd, "equipment")),
-      activities: cleanActivities(readJsonField<LessonActivity>(fd, "activities")),
-      safety: fd.getAll("safety").map(String),
+      ...readAllergenSafety(fd),
     });
   }, "המערך נשמר");
 
@@ -141,15 +139,13 @@ function MyLesson({ lesson: l, who }: { lesson: WithId<Lesson>; who: Who }) {
             <span className="muted small">כדי לסמן "נשלח לבדיקה" – שולחים את קובץ המערך למטה.</span>
           </div>
           <details>
-            <summary>עריכת רשימת הציוד, חלקי המערך ובטיחות</summary>
+            <summary>עריכת רשימת הציוד, אלרגנים ובטיחות</summary>
             <ActForm action={onSave} keepValues className="stack" key={l.updatedAt}>
-              <h3 style={{ margin: 0 }}>חלקי המערך</h3>
-              <ActivitiesEditor initial={l.activities} />
-              <h3 style={{ margin: ".5rem 0 0" }}>רשימת ציוד</h3>
+              <h3 style={{ margin: 0 }}>רשימת ציוד</h3>
               <p className="muted small" style={{ margin: 0 }}>מה שצריך לקנות – מסמנים "צריך להזמין", והמנהל מזמין מול המעבדה.</p>
               <EquipmentEditor initial={l.equipment} />
-              <h3 style={{ margin: ".5rem 0 0" }}>בטיחות</h3>
-              <SafetyChecks initial={l.safety} suggested={summary.suggestedSafety} />
+              <h3 style={{ margin: ".5rem 0 0" }}>אלרגנים ובטיחות</h3>
+              <AllergenSafetyFields lesson={l} />
               <div><SubmitButton>שמירה</SubmitButton></div>
             </ActForm>
           </details>

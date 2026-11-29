@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { byId, useAdmin, useCollection, useDocument, useSession } from "@/lib/data";
 import { formatDate, formatDateTime, todayLocal } from "@/lib/dates";
-import { ALLERGENS, HAZARD_ICON, HAZARDS, SAFETY, allergenCheck, allergenNames, summarizeLesson } from "@/lib/allergens";
-import { ACTIVITY_KIND, ITEM_FOR_LABEL, LESSON_KIND, LESSON_STATUS, LOCATION, MAIN_LOCATIONS, STAGES, SUBJECT, gradeLabel, isLessonLate, lessonStages, withLessonDefaults, type Stage } from "@/lib/lessons";
+import { ALLERGENS, SAFETY, allergenCheck, summarizeLesson } from "@/lib/allergens";
+import { LESSON_KIND, LESSON_STATUS, LOCATION, MAIN_LOCATIONS, STAGES, SUBJECT, gradeLabel, isLessonLate, lessonStages, withLessonDefaults, type Stage } from "@/lib/lessons";
 import { nextReview } from "@/lib/reviews";
-import { ITEM_FOR, SUBJECTS, type Lesson, type LessonStatus, type LessonSubmission, type WithId, type Worker } from "@/lib/types";
+import { SUBJECTS, type Lesson, type LessonStatus, type LessonSubmission, type WithId, type Worker } from "@/lib/types";
 import { ReviewList } from "@/components/Reviews";
 import { LessonStatusBadge, SafetyTags } from "@/components/LessonParts";
 
@@ -139,24 +139,20 @@ export function LessonView() {
         <section className="card">
           <h2>אלרגנים ובטיחות</h2>
           <SafetyTags lesson={l} showNone />
-          {(l.safety.length > 0 || s.missingSafety.length > 0) && (
+          {s.food && !s.allergens.length && l.noKnownAllergens && <p className="small" style={{ marginBottom: 0 }}>המזון במערך: אין אלרגנים ידועים.</p>}
+          {s.hazardous.length > 0 && <p className="small" style={{ marginBottom: 0 }}>פריטים מסוכנים: {s.hazardous.join(", ")}</p>}
+          {(l.safety.length > 0 || s.needsSafety) && (
             <p className="small" style={{ marginBottom: 0 }}>
-              דרישות בטיחות: {l.safety.map((x) => SAFETY[x]).join(", ") || "—"}
-              {s.missingSafety.length > 0 && <span className="danger-text"> · מומלץ להוסיף: {s.missingSafety.map((x) => SAFETY[x]).join(", ")}</span>}
+              דרישות בטיחות: {l.safety.map((x) => SAFETY[x]).join(", ") || <span className="danger-text">לא סומנו (יש פריטים מסוכנים)</span>}
             </p>
           )}
         </section>
 
-        {(l.goals || l.summary || l.activities.length > 0) && (
+        {(l.goals || l.summary) && (
           <section className="card">
             <h2>המערך</h2>
             {l.goals && <p className="pre"><strong>מטרות ומושגים: </strong>{l.goals}</p>}
             {l.summary && <p className="pre">{l.summary}</p>}
-            {l.activities.length > 0 && (
-              <ol style={{ margin: 0, paddingInlineStart: "1.3rem" }}>
-                {l.activities.map((a) => <li key={a.id}><span className="muted small">{ACTIVITY_KIND[a.kind]}: </span>{a.title}</li>)}
-              </ol>
-            )}
           </section>
         )}
 
@@ -194,39 +190,25 @@ export function LessonView() {
 function EquipmentTable({ lesson, print }: { lesson: Lesson; print?: boolean }) {
   if (!lesson.equipment.length) return <p className="empty">רשימת הציוד ריקה</p>;
   return (
-    <>
-      {ITEM_FOR.map((f) => {
-        const items = lesson.equipment.filter((i) => i.for === f);
-        if (!items.length) return null;
-        return (
-          <div key={f} style={{ marginBottom: "1rem" }}>
-            <h3>{ITEM_FOR_LABEL[f]}</h3>
-            <div className="table-wrap">
-              <table className="print-table">
-                <thead>
-                  <tr>{print && <th>✓</th>}<th>פריט</th><th>כמות</th><th>אלרגנים</th><th>סכנות</th><th>הערות</th></tr>
-                </thead>
-                <tbody>
-                  {items.map((i) => {
-                    const al = allergenNames({ allergens: i.allergens, allergenOther: i.allergenOther ? [i.allergenOther] : [] });
-                    return (
-                      <tr key={i.id} className={al.length ? "overdue" : ""}>
-                        {print && <td className="box"><span /></td>}
-                        <td>{i.food && "🍎 "}<strong>{i.name}</strong>{i.toOrder && <span className="badge amber" style={{ marginInlineStart: 4 }}>להזמין</span>}</td>
-                        <td>{i.quantity}</td>
-                        <td className={al.length ? "danger-text" : "muted"}>{al.length ? al.join(", ") : i.food ? (i.noKnownAllergens ? "ללא ידועים" : "⚠ לא צוין") : "—"}</td>
-                        <td>{i.hazards.map((h) => `${HAZARD_ICON[h]} ${HAZARDS[h]}`).join(", ") || <span className="muted">—</span>}</td>
-                        <td className="small">{i.notes}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        );
-      })}
-    </>
+    <div className="table-wrap" style={{ marginBottom: "1rem" }}>
+      <table className="print-table">
+        <thead>
+          <tr>{print && <th>✓</th>}<th>פריט</th><th>כמות</th><th></th></tr>
+        </thead>
+        <tbody>
+          {lesson.equipment.map((i) => (
+            <tr key={i.id} className={i.hazardous ? "overdue" : ""}>
+              {print && <td className="box"><span /></td>}
+              <td><strong>{i.name}</strong></td>
+              <td>{i.quantity}</td>
+              <td className="small">
+                {[i.food && "🍎 מזון", i.hazardous && "☢ מסוכן", i.toOrder && "להזמין"].filter(Boolean).join(" · ")}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -240,7 +222,6 @@ export function LessonPrint() {
   if (!doc.data) return <main className="container"><h1>המערך לא נמצא</h1></main>;
   const l = withLessonDefaults(doc.data);
   const s = summarizeLesson(l);
-  const names = allergenNames(s);
   return (
     <main className="container" style={{ maxWidth: 900 }}>
       <div className="row no-print" style={{ marginBottom: "1rem" }}>
@@ -251,13 +232,13 @@ export function LessonPrint() {
       <p className="muted" style={{ marginTop: 0 }}>
         {SUBJECT[l.subject]} · {gradeLabel(l.grades)} · {LOCATION[l.location]} · {l.durationMin} דקות
       </p>
-      {(s.food || names.length > 0 || s.hazards.length > 0 || l.safety.length > 0) && (
+      {(s.food || s.allergens.length > 0 || s.hazardous.length > 0 || l.safety.length > 0) && (
         <section className="card" style={{ borderColor: "var(--danger)" }}>
           <h2 className="danger-text">⚠ לתשומת לב לפני הרצועה</h2>
           {s.food && <p style={{ margin: ".2rem 0" }}><strong>המערך כולל מזון.</strong> לבדוק מול הקבוצה אם יש ילדים אלרגיים.</p>}
-          {names.length > 0 && <p style={{ margin: ".2rem 0" }}><strong>אלרגנים:</strong> {names.join(", ")}</p>}
-          {s.itemsMissingAllergenInfo.length > 0 && <p className="danger-text" style={{ margin: ".2rem 0" }}>חסר מידע על אלרגנים: {s.itemsMissingAllergenInfo.map((i) => i.name).join(", ")}</p>}
-          {s.hazards.length > 0 && <p style={{ margin: ".2rem 0" }}><strong>חומרים מסוכנים:</strong> {s.hazards.map((h) => `${HAZARD_ICON[h]} ${HAZARDS[h]}`).join(" · ")}</p>}
+          {s.allergens.length > 0 && <p style={{ margin: ".2rem 0" }}><strong>אלרגנים:</strong> {s.allergens.join(", ")}</p>}
+          {s.missingInfo && <p className="danger-text" style={{ margin: ".2rem 0" }}>חסר מידע על אלרגנים במערך.</p>}
+          {s.hazardous.length > 0 && <p style={{ margin: ".2rem 0" }}><strong>חומרים מסוכנים:</strong> {s.hazardous.join(", ")}</p>}
           {l.safety.length > 0 && <p style={{ margin: ".2rem 0" }}><strong>בטיחות:</strong> {l.safety.map((x) => SAFETY[x]).join(", ")}</p>}
         </section>
       )}
@@ -292,7 +273,7 @@ export function AllergenCheck() {
         <p className="muted" style={{ marginTop: "-.5rem" }}>מסמנים את האלרגיות של ילדים בקבוצה ומקבלים אילו מערכים מכילים אותן.</p>
         <section className="card">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: ".3rem .8rem" }}>
-            {Object.entries(ALLERGENS).filter(([k]) => k !== "OTHER").map(([k, v]) => (
+            {Object.entries(ALLERGENS).map(([k, v]) => (
               <label key={k} className="check">
                 <input type="checkbox" checked={selected.includes(k)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, k] : s.filter((x) => x !== k)))} /> {v}
               </label>
@@ -320,10 +301,10 @@ export function AllergenCheck() {
               <h2 className="danger-text">⚠ מכילים ({r.contains.length})</h2>
               {r.contains.length === 0 ? <p className="empty">אף מערך</p> : (
                 <ul style={{ margin: 0, paddingInlineStart: "1.1rem" }}>
-                  {r.contains.map(({ lesson, items }) => (
+                  {r.contains.map(({ lesson, allergens }) => (
                     <li key={lesson.id} style={{ marginBottom: ".4rem" }}>
                       <Link to={link(lesson)}><strong>{lesson.title}</strong></Link>
-                      <div className="small">{items.map((i) => `${i.name} (${i.allergens.filter((a) => selected.includes(a)).map((a) => ALLERGENS[a]).join(", ")})`).join(" · ")}</div>
+                      <div className="small">{allergens.map((a) => ALLERGENS[a]).join(", ")}</div>
                     </li>
                   ))}
                 </ul>
@@ -332,8 +313,8 @@ export function AllergenCheck() {
                 <>
                   <h3 style={{ marginTop: "1rem" }}>חסר מידע – לבדוק ידנית ({r.unknown.length})</h3>
                   <ul style={{ margin: 0, paddingInlineStart: "1.1rem" }}>
-                    {r.unknown.map(({ lesson, items }) => (
-                      <li key={lesson.id}><Link to={link(lesson)}>{lesson.title}</Link> <span className="small muted">({items.map((i) => i.name).join(", ")})</span></li>
+                    {r.unknown.map((lesson) => (
+                      <li key={lesson.id}><Link to={link(lesson)}>{lesson.title}</Link> <span className="small muted">(מזון: {lesson.equipment.filter((i) => i.food).map((i) => i.name).join(", ")})</span></li>
                     ))}
                   </ul>
                 </>
@@ -346,7 +327,7 @@ export function AllergenCheck() {
                   {r.safe.map((l) => <li key={l.id}><Link to={link(l)}>{l.title}</Link> <span className="small muted">· {gradeLabel(l.grades)}</span></li>)}
                 </ul>
               )}
-              <p className="muted small" style={{ marginBottom: 0 }}>הבדיקה מבוססת על רשימות הציוד שהוזנו למערכת. תמיד לוודא מול המדריך.</p>
+              <p className="muted small" style={{ marginBottom: 0 }}>הבדיקה מבוססת על האלרגנים שסומנו במערכים. תמיד לוודא מול המדריך.</p>
             </section>
           </div>
         )}

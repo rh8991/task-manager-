@@ -47,7 +47,7 @@ export function LessonsPage() {
     )
     .filter((l) => !subject || l.subject === subject)
     .filter((l) => !owner || l.ownerIds.includes(owner))
-    .filter((l) => !allergen || l.equipment.some((i) => i.allergens.includes(allergen)))
+    .filter((l) => !allergen || l.allergens.includes(allergen))
     .filter((l) => !place || l.location === place)
     .filter((l) => !stage || lessonStages(l.grades).includes(stage as never))
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.title.localeCompare(b.title, "he"));
@@ -69,8 +69,10 @@ export function LessonsPage() {
       dueDate: optDate(fd, "dueDate"),
       status: ownerIds.length && checked(fd, "started") ? "IN_PROGRESS" : "IDEA",
       reviews: [],
-      activities: [],
       equipment: [],
+      allergens: [],
+      allergenOther: null,
+      noKnownAllergens: false,
       safety: [],
     });
     navigate(`/admin/lessons/${id}`);
@@ -125,7 +127,7 @@ export function LessonsPage() {
           <label className="check"><input type="checkbox" name="started" defaultChecked /> העבודה כבר התחילה (סטטוס "בכתיבה")</label>
           <div className="row">
             <SubmitButton>יצירת מערך</SubmitButton>
-            <span className="muted small">אחר כך ממשיכים בדף המערך: חלקי המערך, רשימת ציוד, אלרגנים ותאריכי ביקורת.</span>
+            <span className="muted small">אחר כך ממשיכים בדף המערך: רשימת ציוד, אלרגנים ובטיחות, ותאריכי ביקורת.</span>
           </div>
         </ActForm>
       </details>
