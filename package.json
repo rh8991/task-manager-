@@ -15,7 +15,8 @@
     "seed": "tsx scripts/seed-emulator.ts --emulator",
     "mailer:emulator": "tsx scripts/mailer.ts --emulator",
     "dev:emulator": "vite --mode emulator",
-    "demo": "node scripts/firebase.cjs emulators:exec --only auth,firestore --project demo-task-manager \"tsx scripts/demo.ts\""
+    "demo": "node scripts/firebase.cjs emulators:exec --only auth,firestore --project demo-task-manager \"tsx scripts/demo.ts\"",
+    "demo:email": "node scripts/firebase.cjs emulators:exec --only auth,firestore --project demo-task-manager \"tsx scripts/demo.ts --real-email\""
   },
   "engines": {
     "node": ">=20"

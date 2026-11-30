@@ -91,10 +91,21 @@ if (OUT_DIR) {
   });
 }
 const FROM = env.EMAIL_FROM || env.SMTP_USER || "tasks@example.com";
+// EMAIL_ALLOW (testing with real SMTP): comma-separated addresses. Emails to anyone else are only
+// logged, so a demo with fake workers never emails strangers.
+const ALLOW = (env.EMAIL_ALLOW || "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
 
 async function sendEmail(e: Email): Promise<boolean> {
   const log = (status: "SENT" | "FAILED" | "LOGGED", error: string | null = null) =>
     db.collection("emailLog").add({ to: e.to, subject: e.subject, kind: e.kind, status, error, createdAt: Date.now() });
+  if (ALLOW.length && !ALLOW.includes(e.to.trim().toLowerCase())) {
+    console.log(`[email:not-allowed] to=${e.to} subject="${e.subject}"`);
+    await log("LOGGED");
+    return true;
+  }
   if (!transporter) {
     console.log(`[email:not-sent] to=${e.to} subject="${e.subject}"`);
     await log("LOGGED");
