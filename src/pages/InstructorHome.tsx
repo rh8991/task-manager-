@@ -13,6 +13,7 @@ import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ReviewList } from "@/components/Reviews";
 import { MyLessons } from "@/components/MyLessons";
+import { PlaceTags } from "@/components/LessonParts";
 
 /** #/me – the signed-in instructor's page: their lessons and their tasks. */
 export function InstructorHome() {
@@ -92,6 +93,7 @@ function MyTasks({ who }: { who: { workerId: string; workerName: string } }) {
                     </div>
                     <div className="muted small">
                       {rt.projectName && <>מערך: <Link to={`/lesson/${t.lessonId}`}>{rt.projectName}</Link> · </>}
+                      {!t.lessonId && <PlaceTags places={t.places} />}
                       תאריך יעד: {t.dueDate ? formatDate(t.dueDate) : "לא נקבע"}
                     </div>
                     {t.description && <p className="pre" style={{ margin: ".4rem 0" }}>{t.description}</p>}

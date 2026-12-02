@@ -5,28 +5,37 @@ import { fail, newRef, queue } from "./actions";
 import { mergeReviews, validateReviews, type ReviewRow } from "./reviews";
 import { submitBlocker } from "./allergens";
 import { adminBatch, uploadLessonFile } from "./fileStore";
-import type { EquipmentRequest, Lesson, LessonActivity, LessonItem, LessonStatus, LessonSubmission } from "./types";
+import type { EquipmentRequest, Lesson, LessonItem, LessonStatus, LessonSubmission } from "./types";
 
 /** Manager actions for lessons (מערכים). firestore.rules allow them only for admins. */
 
 export type LessonInput = Pick<
   Lesson,
-  "title" | "subject" | "grades" | "location" | "durationMin" | "kind" | "goals" | "summary" | "ownerIds" | "startDate" | "dueDate"
+  | "title" | "subject" | "grades" | "durationMin" | "kind" | "goals" | "summary" | "ownerIds" | "startDate" | "dueDate"
+  | "allergens" | "allergenOther" | "noKnownAllergens" | "safety"
 > & {
   status: LessonStatus;
   reviews: ReviewRow[];
-  activities: LessonActivity[];
   equipment: LessonItem[];
-  safety: string[];
 };
 
-function check(input: LessonInput) {
+/** Equipment, allergens and safety: edited in their own popup window. */
+export type LessonEquipmentInput = Pick<Lesson, "equipment" | "allergens" | "allergenOther" | "noKnownAllergens" | "safety">;
+/** The lesson's details without the equipment part (the main edit form). */
+export type LessonInfoInput = Omit<LessonInput, keyof LessonEquipmentInput>;
+
+function check(input: LessonInfoInput & { equipment?: LessonItem[] }) {
   if (!input.title.trim()) fail("יש להזין שם למערך");
   if (!cleanGrades(input.grades).length) fail("יש לבחור לאיזה גיל המערך (יסודי – כיתות, חטיבת ביניים או תיכון)");
   if (input.startDate && input.dueDate && input.startDate > input.dueDate) fail("תאריך ההתחלה אחרי תאריך היעד");
   const err = validateReviews(input.reviews, input.dueDate);
   if (err) fail(err);
+  if (input.equipment?.some((i) => !i.name.trim())) fail("לכל פריט ציוד צריך שם");
+}
+
+export async function saveLessonEquipment(id: string, input: LessonEquipmentInput) {
   if (input.equipment.some((i) => !i.name.trim())) fail("לכל פריט ציוד צריך שם");
+  await updateDoc(doc(db, "lessons", id), { ...input, activities: deleteField(), updatedAt: Date.now() });
 }
 
 export async function createLesson(input: LessonInput): Promise<string> {
@@ -54,7 +63,7 @@ export async function createLesson(input: LessonInput): Promise<string> {
 }
 
 /** Returns how many newly assigned instructors will get an email. */
-export async function updateLesson(id: string, input: LessonInput): Promise<number> {
+export async function updateLesson(id: string, input: LessonInfoInput): Promise<number> {
   check(input);
   const snap = await getDoc(doc(db, "lessons", id));
   if (!snap.exists()) fail("המערך לא נמצא");
@@ -64,8 +73,12 @@ export async function updateLesson(id: string, input: LessonInput): Promise<numb
   b.update(doc(db, "lessons", id), {
     ...input,
     grades: cleanGrades(input.grades),
+    location: deleteField(), // lessons no longer have a place (only tasks do)
+    locations: deleteField(),
     gradeFrom: deleteField(),
     gradeTo: deleteField(),
+    activities: deleteField(), // "parts of the lesson" were removed
+
     title: input.title.trim(),
     reviews: mergeReviews(input.reviews, before.reviews),
     reminderSentAt: input.dueDate !== before.dueDate ? null : before.reminderSentAt,
@@ -142,7 +155,7 @@ export async function orderLessonItem(lesson: Lesson & { id: string }, item: Les
     quantity: Number.isFinite(qty) && qty > 0 ? qty : 1,
     link: null,
     estCost: null,
-    notes: `עבור המערך "${lesson.title}"${item.quantity && !/^\d+$/.test(item.quantity) ? ` · כמות: ${item.quantity}` : ""}${item.notes ? ` · ${item.notes}` : ""}`,
+    notes: `עבור המערך "${lesson.title}"${item.quantity && !/^\d+$/.test(item.quantity) ? ` · כמות: ${item.quantity}` : ""}`,
     neededBy: lesson.dueDate,
     status: "APPROVED",
     managerNote: null,

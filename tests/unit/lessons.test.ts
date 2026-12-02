@@ -1,63 +1,76 @@
 import { describe, expect, it } from "vitest";
 import { allergenCheck, allergenNames, submitBlocker, summarizeLesson } from "@/lib/allergens";
 import { fileProblem, joinBytes, splitBytes } from "@/lib/files";
-import { gradeLabel, isLessonLate, lessonStages, withLessonDefaults } from "@/lib/lessons";
+import { gradeLabel, isLessonLate, lessonStages, matchesPlace, placeLabel, taskBelongs, withLessonDefaults } from "@/lib/lessons";
 import { lessonSubmittedEmail, statusReportRows } from "@/lib/lesson-emails";
-import type { LessonItem } from "@/lib/types";
+import type { Lesson, LessonItem } from "@/lib/types";
 
 const item = (over: Partial<LessonItem>): LessonItem => ({
   id: Math.random().toString(36).slice(2),
   name: "x",
   quantity: "1",
-  for: "INSTRUCTOR",
   food: false,
-  allergens: [],
-  allergenOther: null,
-  noKnownAllergens: false,
-  hazards: [],
+  hazardous: false,
   toOrder: false,
-  notes: null,
   ...over,
 });
+const base = { allergens: [] as string[], allergenOther: null, noKnownAllergens: false, safety: [] as string[] };
 
 describe("lesson safety summary", () => {
   const energy = {
-    equipment: [
-      item({ name: "מי חמצן 30%", hazards: ["CORROSIVE", "OXIDIZER"] }),
-      item({ name: "מגנזיום", hazards: ["FLAMMABLE"] }),
-      item({ name: "בלונים", allergens: ["LATEX"] }),
-    ],
-    safety: ["GOGGLES"],
+    ...base,
+    equipment: [item({ name: "מי חמצן 30%", hazardous: true }), item({ name: "מגנזיום", hazardous: true }), item({ name: "בלונים" })],
+    allergens: ["LATEX"],
   };
 
-  it("collects hazards, allergens and suggested safety", () => {
+  it("collects food, allergens and hazardous items", () => {
     const s = summarizeLesson(energy);
-    expect(s.hazards).toEqual(["CORROSIVE", "FLAMMABLE", "OXIDIZER"]);
-    expect(s.allergens).toEqual(["LATEX"]);
+    expect(s.hazardous).toEqual(["מי חמצן 30%", "מגנזיום"]);
+    expect(s.allergens).toEqual(["לטקס"]);
     expect(s.food).toBe(false);
-    expect(s.suggestedSafety).toEqual(["GOGGLES", "GLOVES", "EXTINGUISHER"]);
-    expect(s.missingSafety).toEqual(["GLOVES", "EXTINGUISHER"]);
+    expect(s.needsSafety).toBe(true);
+    expect(summarizeLesson({ ...energy, safety: ["GOGGLES"] }).needsSafety).toBe(false);
   });
 
-  it("names include free-text 'other' allergens", () => {
-    const s = summarizeLesson({ equipment: [item({ allergens: ["MILK", "OTHER"], allergenOther: "קיווי" })], safety: [] });
-    expect(allergenNames(s)).toEqual(["חלב", "קיווי"]);
+  it("names include the free-text allergen, in a fixed order", () => {
+    expect(allergenNames({ allergens: ["MILK", "GLUTEN", "NOPE"], allergenOther: " קיווי " })).toEqual(["גלוטן / חיטה", "חלב", "קיווי"]);
   });
 
   it("blocks submitting food without allergen info", () => {
-    expect(submitBlocker({ equipment: [item({ name: "קמח", food: true })] })).toContain("קמח");
-    expect(submitBlocker({ equipment: [item({ name: "מלח", food: true, noKnownAllergens: true })] })).toBeNull();
-    expect(submitBlocker({ equipment: [item({ name: "קמח", food: true, allergens: ["GLUTEN"] })] })).toBeNull();
+    const flour = [item({ name: "קמח", food: true })];
+    expect(submitBlocker({ ...base, equipment: flour })).toContain("מזון");
+    expect(submitBlocker({ ...base, equipment: flour, noKnownAllergens: true })).toBeNull();
+    expect(submitBlocker({ ...base, equipment: flour, allergens: ["GLUTEN"] })).toBeNull();
+    expect(submitBlocker({ ...base, equipment: flour, allergenOther: "קיווי" })).toBeNull();
+    expect(submitBlocker({ ...base, equipment: [item({ name: "מגנזיום" })] })).toBeNull();
   });
 
   it("allergy check splits lessons into contains / unknown / safe", () => {
-    const kitchen = { equipment: [item({ name: "חמאת בוטנים", food: true, allergens: ["PEANUTS"] })], safety: [] };
-    const unknown = { equipment: [item({ name: "עוגיות", food: true })], safety: [] };
+    const kitchen = { ...base, equipment: [item({ name: "חמאת בוטנים", food: true })], allergens: ["PEANUTS", "MILK"] };
+    const unknown = { ...base, equipment: [item({ name: "עוגיות", food: true })] };
     const r = allergenCheck([energy, kitchen, unknown], ["PEANUTS", "LATEX"]);
-    expect(r.contains.map((c) => c.items.map((i) => i.name))).toEqual([["בלונים"], ["חמאת בוטנים"]]);
-    expect(r.unknown).toHaveLength(1);
+    expect(r.contains.map((c) => c.allergens)).toEqual([["LATEX"], ["PEANUTS"]]);
+    expect(r.unknown).toEqual([unknown]);
     expect(r.safe).toHaveLength(0);
     expect(allergenCheck([energy, kitchen], ["SESAME"]).safe).toHaveLength(2);
+  });
+
+  it("older lessons: per-item allergens and hazards become lesson-level", () => {
+    const old = withLessonDefaults(({
+      activities: [{ id: "a", kind: "DEMO", title: "הר געש" }],
+      equipment: [
+        { id: "1", name: "קמח", quantity: "1", food: true, allergens: ["GLUTEN"], hazards: [], for: "PER_GROUP", notes: "x" },
+        { id: "2", name: "קיווי", quantity: "1", food: true, allergens: ["OTHER"], allergenOther: "קיווי" },
+        { id: "3", name: "מי חמצן", quantity: "1", hazards: ["CORROSIVE"] },
+      ],
+    } as unknown) as Partial<Lesson>);
+    expect(old.allergens).toEqual(["GLUTEN"]);
+    expect(old.allergenOther).toBe("קיווי");
+    expect(old.noKnownAllergens).toBe(false);
+    expect(old.equipment[2]).toEqual({ id: "3", name: "מי חמצן", quantity: "1", food: false, hazardous: true, toOrder: false });
+    const confirmed = withLessonDefaults({ equipment: [{ id: "1", name: "מלח", quantity: "", food: true, noKnownAllergens: true }] } as unknown as Partial<Lesson>);
+    expect(confirmed.noKnownAllergens).toBe(true);
+    expect(withLessonDefaults({ allergens: ["MILK"], noKnownAllergens: false }).allergens).toEqual(["MILK"]);
   });
 });
 
@@ -100,19 +113,19 @@ describe("lesson helpers", () => {
 
 describe("status report sent with the lesson file", () => {
   const lesson = withLessonDefaults({
-    title: "המרות אנרגיה", status: "IN_PROGRESS", location: "PARK_LAB", grades: [7, 8, 9], dueDate: "2026-11-30",
+    title: "המרות אנרגיה", status: "IN_PROGRESS", grades: [7, 8, 9], dueDate: "2026-11-30",
     reviews: [
       { id: "a", date: "2026-11-10", note: "טיוטה", done: true, doneAt: 1 },
       { id: "b", date: "2026-11-25", note: "הרצה", done: false, doneAt: null },
     ],
-    equipment: [item({ name: "מגנזיום", quantity: "2", toOrder: true }), item({ name: "בלונים", allergens: ["LATEX"] })],
+    equipment: [item({ name: "מגנזיום", quantity: "2", toOrder: true }), item({ name: "בלונים" })],
   });
   it("lists deadline, review progress, items to order and what the instructor wrote", () => {
     const rows = Object.fromEntries(statusReportRows(lesson, { done: "כל ההדגמות", next: "התחרות", blockers: null }, "2026-11-22"));
     expect(rows["תאריך יעד סופי"]).toBe("30/11/2026 (עוד 8 ימים)");
     expect(rows["ביקורות"]).toBe("1 מתוך 2 בוצעו · הבאה: 25/11/2026 – הרצה");
     expect(rows["רשימת ציוד"]).toBe("2 פריטים · צריך להזמין: מגנזיום (2)");
-    expect(rows["מקום וגיל"]).toBe("פארק המדע · חטיבת ביניים");
+    expect(rows["גיל"]).toBe("חטיבת ביניים");
     expect(rows["מה הושלם"]).toBe("כל ההדגמות");
     expect(rows["חסמים / צריך מהמנהל"]).toBeUndefined();
     expect(Object.fromEntries(statusReportRows(lesson, null, "2026-12-03"))["תאריך יעד סופי"]).toContain("באיחור של 3 ימים");
@@ -128,5 +141,26 @@ describe("status report sent with the lesson file", () => {
     expect(e.html).not.toContain("<script>x</script>");
     expect(e.html).toContain("מערך.pdf");
     expect(e.text).toContain("- מה הושלם: <script>x</script>");
+  });
+});
+
+describe("places: lessons vs. park / museum tasks", () => {
+  it("lessons have no place; an old stored place does not break reading", () => {
+    const l = withLessonDefaults({ title: "x", location: "PARK_LAB" } as unknown as Partial<Lesson>);
+    expect(l.title).toBe("x");
+  });
+  it("a task belongs to a lesson, to the park and/or museum, or is general", () => {
+    const park = { lessonId: null, places: ["PARK" as const] };
+    const both = { lessonId: null, places: ["MUSEUM" as const, "PARK" as const] };
+    const lesson = { lessonId: "L1", places: [] };
+    const general = { lessonId: null };
+    expect([park, both, lesson, general].map(taskBelongs)).toEqual(["PLACE", "PLACE", "LESSON", "GENERAL"]);
+    expect(placeLabel(both.places)).toBe("פארק המדע + מוזיאון המדע");
+    const all = [park, both, lesson, general];
+    expect(all.filter((t) => matchesPlace(t, "PARK"))).toEqual([park, both]);
+    expect(all.filter((t) => matchesPlace(t, "MUSEUM"))).toEqual([both]);
+    expect(all.filter((t) => matchesPlace(t, "LESSONS"))).toEqual([lesson]);
+    expect(all.filter((t) => matchesPlace(t, "GENERAL"))).toEqual([general]);
+    expect(all.filter((t) => matchesPlace(t, ""))).toHaveLength(4);
   });
 });

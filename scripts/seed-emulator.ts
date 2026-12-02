@@ -51,7 +51,7 @@ async function main() {
   for (const [i, name] of names.entries()) {
     const email = i === 0 ? "dana@example.com" : i === 1 ? "yossi@example.com" : `instructor${i + 1}@example.com`;
     const ref = db.collection("workers").doc();
-    await ref.set({ name, teamId: null, active: true, createdAt: now });
+    await ref.set({ name, active: true, createdAt: now });
     await db.doc(`workerPrivate/${ref.id}`).set({ email });
     await db.doc(`members/${email}`).set({ workerId: ref.id, active: true });
     ids.push(ref.id);
@@ -64,15 +64,15 @@ async function main() {
   // ---------------------------------------------------------------- lessons (מערכים)
   let n = 0;
   const it = (name: string, quantity: string, over: Record<string, unknown> = {}) => ({
-    id: `i${++n}`, name, quantity, for: "INSTRUCTOR", food: false, allergens: [] as string[], allergenOther: null,
-    noKnownAllergens: false, hazards: [] as string[], toOrder: false, notes: null, ...over,
+    id: `i${++n}`, name, quantity, food: false, hazardous: false, toOrder: false, ...over,
   });
-  const act = (kind: string, title: string) => ({ id: `a${++n}`, kind, title });
+  const hz = { hazardous: true };
+  const food = { food: true };
   const lrv = (date: string, note: string, done = false) => ({ id: `r${++n}`, date, note, done, doneAt: done ? now : null });
   const lessonBase = {
-    location: "PARK_LAB", durationMin: 90, goals: null, summary: null, startDate: day(-20), reviews: [] as object[], remindedReviewIds: [],
-    activities: [] as object[], equipment: [] as object[], safety: [] as string[], managerNotes: null, version: 0, lastSubmittedAt: null,
-    lastProofId: null, reminderSentAt: null, createdAt: now, updatedAt: now,
+    durationMin: 90, goals: null, summary: null, startDate: day(-20), reviews: [] as object[], remindedReviewIds: [],
+    equipment: [] as object[], allergens: [] as string[], allergenOther: null, noKnownAllergens: false, safety: [] as string[],
+    managerNotes: null, version: 0, lastSubmittedAt: null, lastProofId: null, reminderSentAt: null, createdAt: now, updatedAt: now,
   };
   const lessons: Record<string, string> = {};
   const addLesson = async (key: string, l: Record<string, unknown>) => {
@@ -85,47 +85,46 @@ async function main() {
     status: "IN_PROGRESS", dueDate: day(14),
     goals: "הכרת סוגי אנרגיה שונים. הבנת חוק שימור האנרגיה. מושגים: מקורות אנרגיה, גלגולי אנרגיה, זרם חשמלי, תגובה פולטת חום.",
     reviews: [lrv(day(-6), "רשימת ציוד מעודכנת", true), lrv(day(1), "טיוטה מלאה לבדיקת מנהלת"), lrv(day(10), "הרצה ניסיונית במעבדה")],
-    activities: [
-      act("DEMO", "הר געש"), act("DISCUSSION", "פתיחה: מה זה אנרגיה?"), act("DEMO", "שריפת פס מגנזיום"), act("DEMO", "ממיר תרמו-אלקטרי"),
-      act("DEMO", "רדיומטר קרוקס"), act("DEMO", "משחת שיניים לפילים"), act("COMPETITION", "בניית מכונת המרות אנרגיה"),
-    ],
     equipment: [
-      it("גליצרין", "בקבוק"), it("אשלגן פרמנגנט (KMnO4)", "2-3 כפיות", { hazards: ["OXIDIZER", "TOXIC"] }),
-      it("פסי מגנזיום", "2", { hazards: ["FLAMMABLE"], toOrder: true }), it("מצית / גפרורים", "1", { hazards: ["FLAMMABLE"] }),
-      it("מלקחיים", "1"), it("כוסות כימיות 500 מ\"ל", "4"), it("קומקום", "1", { hazards: ["HOT", "ELECTRIC"] }), it("קרח", "שקית"),
-      it("ממירים תרמו-אלקטריים", "2"), it("רדיומטר קרוקס", "1", { hazards: ["SHARP"] }), it("פרוג'קטור", "1", { hazards: ["HOT"] }),
-      it("מי חמצן 30%", "20 מ\"ל", { hazards: ["CORROSIVE", "OXIDIZER"] }), it("סבון נוזלי", "20 מ\"ל"), it("מלח KI", "חצי כפית"),
-      it("גומיות רחבות", "שקית", { for: "PER_GROUP", allergens: ["LATEX"] }), it("כדורי קלקר בגדלים שונים", "שקית", { for: "PER_GROUP" }),
-      it("אבני דומינו", "קופסה", { for: "PER_GROUP" }), it("צינורות PVC 10 ס\"מ", "10", { for: "PER_GROUP" }),
+      it("גליצרין", "בקבוק"), it("אשלגן פרמנגנט (KMnO4)", "2-3 כפיות", hz),
+      it("פסי מגנזיום", "2", { ...hz, toOrder: true }), it("מצית / גפרורים", "1", hz),
+      it("מלקחיים", "1"), it("כוסות כימיות 500 מ\"ל", "4"), it("קומקום", "1", hz), it("קרח", "שקית"),
+      it("ממירים תרמו-אלקטריים", "2"), it("רדיומטר קרוקס", "1"), it("פרוג'קטור", "1"),
+      it("מי חמצן 30%", "20 מ\"ל", hz), it("סבון נוזלי", "20 מ\"ל"), it("מלח KI", "חצי כפית"),
+      it("גומיות רחבות", "שקית"), it("כדורי קלקר בגדלים שונים", "שקית"),
+      it("אבני דומינו", "קופסה"), it("צינורות PVC 10 ס\"מ", "10"),
     ],
+    allergens: ["LATEX"],
     safety: ["GOGGLES", "FUME_HOOD", "OUTDOORS", "EXTINGUISHER", "INSTRUCTOR_ONLY"],
   });
   // A food lesson, already sent for review.
   await addLesson("kitchen", {
-    title: "כימיה במטבח – יסודי", subject: "CHEMISTRY", kind: "NEW", grades: [2, 3, 4], location: "MUSEUM", ownerIds: [ids[2]], status: "SUBMITTED",
+    title: "כימיה במטבח – יסודי", subject: "CHEMISTRY", kind: "NEW", grades: [2, 3, 4], ownerIds: [ids[2]], status: "SUBMITTED",
     dueDate: day(5), version: 1, lastSubmittedAt: now - 3600_000,
-    activities: [act("HANDS_ON", "אינדיקטור כרוב סגול"), act("HANDS_ON", "הר געש מסודה וחומץ"), act("DEMO", "עוגה בכוס – מה התפיח אותה?")],
     equipment: [
-      it("קמח", "1 ק\"ג", { food: true, allergens: ["GLUTEN"], for: "PER_GROUP" }), it("חלב", "1 ליטר", { food: true, allergens: ["MILK"] }),
-      it("ביצים", "6", { food: true, allergens: ["EGGS"] }), it("חמאת בוטנים", "צנצנת", { food: true, allergens: ["PEANUTS"], notes: "לבדוק אלרגיות מראש!" }),
-      it("סודה לשתייה", "קופסה", { food: true, noKnownAllergens: true, for: "PER_GROUP" }), it("חומץ", "בקבוק", { food: true, noKnownAllergens: true }),
-      it("כרוב סגול", "1", { food: true, noKnownAllergens: true }), it("כפפות לטקס", "זוג לכל ילד", { for: "PER_STUDENT", allergens: ["LATEX"] }),
+      it("קמח", "1 ק\"ג", food), it("חלב", "1 ליטר", food), it("ביצים", "6", food), it("חמאת בוטנים", "צנצנת", food),
+      it("סודה לשתייה", "קופסה", food), it("חומץ", "בקבוק", food), it("כרוב סגול", "1", food), it("כפפות לטקס", "זוג לכל ילד"),
     ],
+    allergens: ["GLUTEN", "PEANUTS", "MILK", "EGGS", "LATEX"],
     safety: ["GLOVES"],
   });
   await addLesson("slime", {
     title: "פולימרים ורפש", subject: "CHEMISTRY", kind: "RENOVATION", grades: [4, 5, 6], ownerIds: [ids[1]], status: "CHANGES_REQUESTED",
     dueDate: day(9), version: 1, lastSubmittedAt: now - 3 * 864e5, managerNotes: "להוסיף הנחיות בטיחות לבורקס ולקצר את הפתיחה ל-10 דקות.",
-    equipment: [it("דבק PVA", "בקבוק", { for: "PER_GROUP" }), it("בורקס", "כפית", { hazards: ["TOXIC"] }), it("צבע מאכל", "3 צבעים", { food: true, noKnownAllergens: true })],
+    // Food without allergen info: sending is blocked until it's marked.
+    equipment: [it("דבק PVA", "בקבוק"), it("בורקס", "כפית", hz), it("צבע מאכל", "3 צבעים", food)],
   });
-  await addLesson("static", { title: "חשמל סטטי", subject: "PHYSICS", kind: "NEW", grades: [3, 4, 5], location: "MUSEUM", ownerIds: [ids[6]], status: "IDEA", dueDate: day(-3) });
+  await addLesson("static", { title: "חשמל סטטי", subject: "PHYSICS", kind: "NEW", grades: [3, 4, 5], ownerIds: [ids[6]], status: "IDEA", dueDate: day(-3) });
   await addLesson("cells", {
-    title: "מיקרוסקופיה – תאים", subject: "BIOLOGY", kind: "NEW", grades: [5, 6], ownerIds: [ids[8]], status: "ACTIVE", location: "MUSEUM",
-    equipment: [it("מיקרוסקופים", "10", { for: "PER_GROUP", hazards: ["ELECTRIC"] }), it("בצל", "2", { food: true, noKnownAllergens: true }), it("זכוכיות נושא", "30", { hazards: ["SHARP"] })],
+    title: "מיקרוסקופיה – תאים", subject: "BIOLOGY", kind: "NEW", grades: [5, 6], ownerIds: [ids[8]], status: "ACTIVE",
+    equipment: [it("מיקרוסקופים", "10"), it("בצל", "2", food), it("זכוכיות נושא", "30", hz)],
+    noKnownAllergens: true,
+    safety: ["GLOVES"],
   });
   await addLesson("dna", {
     title: "הפקת DNA מתותים", subject: "BIOLOGY", kind: "NEW", grades: [10, 11, 12], ownerIds: [ids[10]], status: "APPROVED", version: 2,
-    equipment: [it("תותים", "קופסה", { food: true, noKnownAllergens: true }), it("סבון כלים", "בקבוק"), it("אלכוהול 70% קר", "200 מ\"ל", { hazards: ["FLAMMABLE"] })],
+    equipment: [it("תותים", "קופסה", food), it("סבון כלים", "בקבוק"), it("אלכוהול 70% קר", "200 מ\"ל", hz)],
+    noKnownAllergens: true,
     safety: ["GOGGLES", "EXTINGUISHER"],
   });
   await db.collection("lessonSubmissions").add({
@@ -138,14 +137,14 @@ async function main() {
     submittedBy: ids[1], submittedAt: now - 3 * 864e5, emailStatus: "sent", emailAt: now - 3 * 864e5, emailError: null,
     decision: "CHANGES_REQUESTED", decisionNotes: "להוסיף הנחיות בטיחות לבורקס ולקצר את הפתיחה ל-10 דקות.", decidedAt: now - 2 * 864e5, proofId: null,
   });
-  // Science-program tasks: by department, for a lesson, and general.
-  const tb = { ...base, status: "TODO", priority: "MEDIUM" };
-  await db.collection("tasks").add({ ...tb, title: "צילום סרטונים למוצגים בפארק", assigneeId: ids[3], projectId: null, dueDate: day(12) });
-  await db.collection("tasks").add({ ...tb, title: "תיקון מנדף במעבדה 2", assigneeId: null, projectId: null, teamId: teamIds["אחזקה"], priority: "HIGH", dueDate: day(3) });
-  await db.collection("tasks").add({ ...tb, title: "להזמין פסי מגנזיום", assigneeId: null, projectId: null, teamId: teamIds["מעבדה"], lessonId: lessons.energy, dueDate: day(6) });
+  // Tasks: Science Park / Science Museum (not related to lessons), for a lesson, and general.
+  const tb = { ...base, status: "TODO", priority: "MEDIUM", places: [] as string[] };
+  await db.collection("tasks").add({ ...tb, title: "צילום סרטונים למוצגי האנרגיה", assigneeId: ids[3], projectId: null, places: ["PARK"], dueDate: day(12) });
+  await db.collection("tasks").add({ ...tb, title: "ניסוח מחדש של הסברים למוצגים בקומה 2", assigneeId: ids[5], places: ["MUSEUM"], dueDate: day(20) });
+  await db.collection("tasks").add({ ...tb, title: "עדכון הוראות הבטיחות למבקרים", assigneeId: null, places: ["PARK", "MUSEUM"], priority: "HIGH", dueDate: day(7) });
   await db.collection("tasks").add({ ...tb, title: "הרצה ניסיונית של התחרות", assigneeId: ids[0], lessonId: lessons.energy, status: "IN_PROGRESS", dueDate: day(2) });
   await db.collection("tasks").add({ ...tb, title: "מצגת פתיחה למערך", assigneeId: ids[0], lessonId: lessons.energy, dueDate: day(-1), priority: "HIGH" });
-  await db.collection("tasks").add({ ...tb, title: "עדכון דף המדריך במוזיאון", assigneeId: ids[2], dueDate: day(8) });
+  await db.collection("tasks").add({ ...tb, title: "עדכון שלטי ההכוונה במוזיאון", assigneeId: ids[2], places: ["MUSEUM"], dueDate: day(8) });
 
   // Equipment orders and meetings with other teams – the manager's, linked to lessons.
   const eq = { link: null, notes: null, managerNote: null, projectId: null, proofId: null, approvedAt: now, orderedAt: null, receivedAt: null, createdAt: now, updatedAt: now, estCost: null };

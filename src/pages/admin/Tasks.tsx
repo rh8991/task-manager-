@@ -6,13 +6,24 @@ import { OPEN_TASKS } from "@/lib/queries";
 import { formatDate, todayLocal } from "@/lib/dates";
 import { PRIORITY, TASK_STATUS } from "@/lib/labels";
 import { createTask, setTaskStatus } from "@/lib/actions";
-import { PRIORITIES, TASK_STATUSES, type Lesson, type Task, type Team, type Worker } from "@/lib/types";
+import { PRIORITIES, TASK_STATUSES, type Lesson, type Task, type Worker } from "@/lib/types";
 import { oneOf, optDate, optStr, str } from "@/lib/formdata";
 import { Badge, Options } from "@/components/ui";
 import { useAct } from "@/components/Flash";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ReviewsEditor } from "@/components/Reviews";
+import { TaskBelongsPicker, readTaskBelongs } from "@/components/TaskBelongs";
+import { PlaceTags } from "@/components/LessonParts";
+import { matchesPlace } from "@/lib/lessons";
 import { parseReviewField } from "@/lib/reviews";
+
+const PLACE_TABS: [string, string][] = [
+  ["", "הכול"],
+  ["PARK", "פארק המדע"],
+  ["MUSEUM", "מוזיאון המדע"],
+  ["LESSONS", "מערכים"],
+  ["GENERAL", "כלליות"],
+];
 
 export function TasksPage() {
   const act = useAct();
@@ -20,10 +31,8 @@ export function TasksPage() {
   const [editorKey, setEditorKey] = useState(0); // re-mount the reviews editor after a save
   const today = todayLocal();
   const workers = useCollection<Worker>("workers");
-  const teams = useCollection<Team>("teams");
   const lessons = useCollection<Lesson>("lessons");
   const workerMap = byId(workers.data);
-  const teamMap = byId(teams.data);
   const lessonMap = byId(lessons.data);
   const openLessons = lessons.data.filter((l) => l.status !== "ARCHIVED").sort((a, b) => a.title.localeCompare(b.title, "he"));
   const activeWorkers = workers.data.filter((w) => w.active).sort((a, b) => a.name.localeCompare(b.name, "he"));
@@ -34,16 +43,16 @@ export function TasksPage() {
   const tasks = useCollection<Task>("tasks", needsDone ? (status === "DONE" ? { where: ["status", "==", "DONE"] } : {}) : OPEN_TASKS);
   const assignee = sp.get("assignee") ?? "";
   const project = sp.get("project") ?? "";
-  const team = sp.get("team") ?? "";
   const lesson = sp.get("lesson") ?? "";
+  const place = sp.get("place") ?? "";
   const q = (sp.get("q") ?? "").toLowerCase();
 
   const list = tasks.data
     .filter((t) => (status === "open" ? t.status !== "DONE" : status === "all" ? true : t.status === status))
     .filter((t) => (assignee === "none" ? !t.assigneeId : assignee ? t.assigneeId === assignee : true))
     .filter((t) => (project ? t.projectId === project : true))
-    .filter((t) => (team ? t.teamId === team : true))
     .filter((t) => (lesson === "none" ? !t.lessonId : lesson ? t.lessonId === lesson : true))
+    .filter((t) => matchesPlace(t, place))
     .filter((t) => (q ? t.title.toLowerCase().includes(q) : true))
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || b.createdAt - a.createdAt);
 
@@ -56,12 +65,11 @@ export function TasksPage() {
       dueDate: optDate(fd, "dueDate"),
       projectId: null,
       assigneeId,
-      teamId: optStr(fd, "teamId"),
-      lessonId: optStr(fd, "lessonId"),
+      ...readTaskBelongs(fd),
       reviews: parseReviewField(fd.get("reviews")),
     });
     setEditorKey((k) => k + 1);
-    return assigneeId ? "המשימה נוצרה. העובד/ת יקבל/תקבל מייל בדקות הקרובות." : "המשימה נוצרה";
+    return assigneeId ? "המשימה נוצרה. המדריך/ה יקבל/תקבל מייל בדקות הקרובות." : "המשימה נוצרה";
   });
   const onStatus = act(async (fd: FormData) => {
     const t = tasks.data.find((x) => x.id === str(fd, "id"));
@@ -69,7 +77,7 @@ export function TasksPage() {
     if (t && s) await setTaskStatus(t.id, s, t.status);
   }, "הסטטוס עודכן");
 
-  const filtered = !!(sp.get("q") || sp.get("assignee") || sp.get("project") || sp.get("status") || team || lesson);
+  const filtered = !!(sp.get("q") || sp.get("assignee") || sp.get("project") || sp.get("status") || lesson || place);
 
   return (
     <>
@@ -82,24 +90,10 @@ export function TasksPage() {
           <label>תיאור<textarea name="description" placeholder="פרטים נוספים (לא חובה)" /></label>
           <div className="fields">
             <label>
-              עובד/ת אחראי/ת
+              מדריך/ה אחראי/ת
               <select name="assigneeId" defaultValue="">
                 <option value="">— ללא —</option>
                 {activeWorkers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
-            </label>
-            <label>
-              מחלקה
-              <select name="teamId" defaultValue="">
-                <option value="">— ללא —</option>
-                {teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </label>
-            <label>
-              מערך
-              <select name="lessonId" defaultValue="">
-                <option value="">— משימה כללית —</option>
-                {openLessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
               </select>
             </label>
             <label>תאריך יעד<input type="date" name="dueDate" min={today} /></label>
@@ -108,13 +102,32 @@ export function TasksPage() {
               <select name="priority" defaultValue="MEDIUM"><Options map={PRIORITY} /></select>
             </label>
           </div>
+          <TaskBelongsPicker key={`b${editorKey}`} lessons={openLessons} />
           <ReviewsEditor key={editorKey} />
           <div className="row">
             <SubmitButton>יצירת משימה</SubmitButton>
-            <span className="muted small">העובד/ת יקבל/תקבל מייל על המשימה החדשה (תוך כ-10 דקות).</span>
+            <span className="muted small">המדריך/ה יקבל/תקבל מייל על המשימה החדשה (תוך כ-10 דקות).</span>
           </div>
         </ActForm>
       </details>
+
+      <div className="tabs" style={{ marginBottom: ".6rem" }}>
+        {PLACE_TABS.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            className={`btn ${place === k ? "" : "ghost"}`}
+            onClick={() => {
+              const next = new URLSearchParams(sp);
+              if (k) next.set("place", k);
+              else next.delete("place");
+              setSp(next);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
       <form
         className="card row"
@@ -122,7 +135,7 @@ export function TasksPage() {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
           const next = new URLSearchParams();
-          for (const k of ["q", "status", "assignee", "project", "team", "lesson"]) {
+          for (const k of ["q", "status", "assignee", "project", "lesson", "place"]) {
             const v = str(fd, k);
             if (v) next.set(k, v);
           }
@@ -136,19 +149,16 @@ export function TasksPage() {
           <Options map={TASK_STATUS} />
         </select>
         <select name="assignee" defaultValue={assignee} style={{ maxWidth: 180 }}>
-          <option value="">כל העובדים</option>
+          <option value="">כל המדריכים</option>
           <option value="none">ללא אחראי</option>
           {activeWorkers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
-        <select name="team" defaultValue={team} style={{ maxWidth: 160 }}>
-          <option value="">כל המחלקות</option>
-          {teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
         <select name="lesson" defaultValue={lesson} style={{ maxWidth: 190 }}>
           <option value="">כל המערכים</option>
-          <option value="none">משימות כלליות (בלי מערך)</option>
+          <option value="none">בלי מערך</option>
           {openLessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
         </select>
+        {place && <input type="hidden" name="place" value={place} />}
         <button className="btn secondary">סינון</button>
         {filtered && <Link to="/admin/tasks" className="small">ניקוי</Link>}
       </form>
@@ -162,7 +172,7 @@ export function TasksPage() {
         ) : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>משימה</th><th>עובד/ת / מחלקה</th><th>מערך</th><th>עדיפות</th><th>יעד</th><th>סטטוס</th></tr></thead>
+              <thead><tr><th>משימה</th><th>מדריך/ה</th><th>שייכות</th><th>עדיפות</th><th>יעד</th><th>סטטוס</th></tr></thead>
               <tbody>
                 {list.map((t) => {
                   const late = t.status !== "DONE" && !!t.dueDate && t.dueDate < today;
@@ -170,12 +180,11 @@ export function TasksPage() {
                     <tr key={t.id} className={late ? "overdue" : ""}>
                       <td><Link to={`/admin/tasks/${t.id}`}>{t.title}</Link></td>
                       <td>
-                        {(t.assigneeId && workerMap.get(t.assigneeId)?.name) ?? (!t.teamId && <span className="muted">—</span>)}
-                        {t.teamId && <div className="muted small">{teamMap.get(t.teamId)?.name}</div>}
+                        {(t.assigneeId && workerMap.get(t.assigneeId)?.name) || <span className="muted">—</span>}
                       </td>
                       <td className="muted">
                         {t.lessonId && lessonMap.get(t.lessonId) ? <Link to={`/admin/lessons/${t.lessonId}`}>{lessonMap.get(t.lessonId)!.title}</Link> : null}
-                        {!t.lessonId && "משימה כללית"}
+                        {!t.lessonId && ((t.places ?? []).length ? <PlaceTags places={t.places} /> : "כללית")}
                       </td>
                       <td><Badge value={t.priority} label={PRIORITY[t.priority]} /></td>
                       <td className={`nowrap ${late ? "danger-text" : ""}`}>{formatDate(t.dueDate) || "—"}</td>

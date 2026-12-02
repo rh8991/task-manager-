@@ -16,6 +16,9 @@ export const returnUrl = () => `${window.location.origin}${window.location.pathn
 
 export type LinkResult = "sent" | "queued";
 
+/** `npm run demo:email`: sign-in links really go out through the mailer (SMTP), within a minute. */
+export const demoRealEmail = usingEmulators && import.meta.env.VITE_DEMO_REAL_EMAIL === "true";
+
 export async function requestLoginLink(emailIn: string): Promise<LinkResult> {
   const email = emailIn.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("כתובת המייל לא תקינה");
@@ -26,12 +29,13 @@ export async function requestLoginLink(emailIn: string): Promise<LinkResult> {
   }
   try {
     await sendSignInLinkToEmail(auth, email, { url: returnUrl(), handleCodeInApp: true });
-    return "sent";
+    if (!demoRealEmail) return "sent";
   } catch (err) {
     const code = (err as { code?: string }).code ?? "";
     if (!/quota|too-many-requests/.test(code)) throw err;
   }
-  // Firebase's daily email quota is used up: the mailer sends the link instead.
+  // Firebase's daily email quota is used up (or `npm run demo:email`, where the Auth emulator
+  // never sends emails): the mailer sends the link instead.
   try {
     await setDoc(doc(db, "loginRequests", email), { email, createdAt: Date.now() });
   } catch {

@@ -1,4 +1,4 @@
-import type { ActivityKind, ItemFor, Lesson, LessonKind, LessonLocation, LessonStatus, Subject } from "./types";
+import { PLACES, type Lesson, type LessonItem, type LessonKind, type LessonStatus, type Place, type Subject, type Task } from "./types";
 
 /** Labels and small helpers for lessons (מערכים). */
 export const LESSON_STATUS: Record<LessonStatus, string> = {
@@ -25,19 +25,33 @@ export const LESSON_TONE: Record<LessonStatus, string> = {
 export const INSTRUCTOR_STATUSES: LessonStatus[] = ["IDEA", "IN_PROGRESS"];
 
 export const SUBJECT: Record<Subject, string> = { CHEMISTRY: "כימיה", PHYSICS: "פיזיקה", BIOLOGY: "ביולוגיה", MULTI: "רב-תחומי" };
-export const LOCATION: Record<LessonLocation, string> = { PARK_LAB: "פארק המדע", MUSEUM: "מוזיאון המדע", OTHER: "אחר" };
-/** Locations offered when creating / editing a lesson ("other" is kept only for old data). */
-export const MAIN_LOCATIONS: LessonLocation[] = ["PARK_LAB", "MUSEUM"];
+/** Science Park / Science Museum (for park and museum tasks). */
+export const PLACE: Record<Place, string> = { PARK: "פארק המדע", MUSEUM: "מוזיאון המדע" };
+
+/** Valid, unique places in a fixed order. */
+export const cleanPlaces = (xs: unknown[]): Place[] => PLACES.filter((p) => xs.includes(p));
+
+
+// ---------------------------------------------------------------- park / museum tasks
+
+/** What a task belongs to: a lesson, the park and/or museum, or neither. */
+export type Belongs = "PLACE" | "LESSON" | "GENERAL";
+
+export const taskBelongs = (t: Pick<Task, "lessonId" | "places">): Belongs =>
+  t.lessonId ? "LESSON" : cleanPlaces(t.places ?? []).length ? "PLACE" : "GENERAL";
+
+/** Filter for the task list: "PARK" / "MUSEUM" / "LESSONS" / "GENERAL" / "" (all). */
+export function matchesPlace(t: Pick<Task, "lessonId" | "places">, f: string): boolean {
+  if (!f) return true;
+  if (f === "LESSONS") return !!t.lessonId;
+  if (f === "GENERAL") return taskBelongs(t) === "GENERAL";
+  return !t.lessonId && (t.places ?? []).includes(f as Place);
+}
+
+export const placeLabel = (xs: Place[] | undefined) => cleanPlaces(xs ?? []).map((p) => PLACE[p]).join(" + ");
+
+
 export const LESSON_KIND: Record<LessonKind, string> = { NEW: "מערך חדש", RENOVATION: "שיפוץ מערך קיים" };
-export const ACTIVITY_KIND: Record<ActivityKind, string> = {
-  DEMO: "הדגמה",
-  HANDS_ON: "התנסות",
-  PRESENTATION: "מצגת",
-  DIGITAL: "תוכן דיגיטלי",
-  COMPETITION: "תחרות",
-  DISCUSSION: "דיון",
-};
-export const ITEM_FOR_LABEL: Record<ItemFor, string> = { INSTRUCTOR: "למדריך", PER_GROUP: "לכל קבוצה", PER_STUDENT: "לכל ילד" };
 
 export const GRADES = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "יב"];
 
@@ -101,8 +115,37 @@ export const WORKING_STATUSES: LessonStatus[] = ["IDEA", "IN_PROGRESS", "SUBMITT
 export const isLessonLate = (l: Pick<Lesson, "status" | "dueDate">, today: string) =>
   WORKING_STATUSES.includes(l.status) && !!l.dueDate && l.dueDate < today;
 
+/** An equipment item as stored by older versions (allergens and hazards per item). */
+type OldItem = Partial<LessonItem> & { allergens?: string[]; allergenOther?: string | null; noKnownAllergens?: boolean; hazards?: string[] };
+
+const cleanItem = (i: OldItem): LessonItem => ({
+  id: i.id ?? newItemId(),
+  name: i.name ?? "",
+  quantity: i.quantity ?? "",
+  food: !!i.food,
+  hazardous: i.hazardous ?? !!i.hazards?.length,
+  toOrder: !!i.toOrder,
+});
+
+/**
+ * Lesson-level allergens. Older lessons kept them on each item: those are merged into one list.
+ */
+function lessonAllergens(l: Partial<Lesson>, items: OldItem[]) {
+  if (Array.isArray(l.allergens)) {
+    return { allergens: l.allergens, allergenOther: l.allergenOther ?? null, noKnownAllergens: !!l.noKnownAllergens };
+  }
+  const food = items.filter((i) => i.food);
+  const other = [...new Set(items.map((i) => i.allergenOther?.trim()).filter(Boolean))];
+  return {
+    allergens: [...new Set(items.flatMap((i) => i.allergens ?? []))].filter((a) => a !== "OTHER"),
+    allergenOther: other.length ? other.join(", ") : null,
+    noKnownAllergens: food.length > 0 && food.every((i) => i.noKnownAllergens),
+  };
+}
+
 /** Defaults for fields that may be missing on older or partial documents. */
 export function withLessonDefaults<T extends Partial<Lesson>>(l: T): T & Lesson {
+  const oldItems = (Array.isArray(l.equipment) ? l.equipment : []) as OldItem[];
   const grades =
     Array.isArray(l.grades) && l.grades.length
       ? cleanGrades(l.grades)
@@ -111,7 +154,6 @@ export function withLessonDefaults<T extends Partial<Lesson>>(l: T): T & Lesson 
         : [];
   return {
     subject: "MULTI",
-    location: "PARK_LAB",
     durationMin: 90,
     kind: "NEW",
     goals: null,
@@ -120,8 +162,6 @@ export function withLessonDefaults<T extends Partial<Lesson>>(l: T): T & Lesson 
     status: "IDEA",
     startDate: null,
     dueDate: null,
-    activities: [],
-    equipment: [],
     safety: [],
     managerNotes: null,
     version: 0,
@@ -132,6 +172,8 @@ export function withLessonDefaults<T extends Partial<Lesson>>(l: T): T & Lesson 
     updatedAt: 0,
     title: "",
     ...l,
+    ...lessonAllergens(l, oldItems),
+    equipment: oldItems.map(cleanItem),
     grades,
   } as T & Lesson;
 }

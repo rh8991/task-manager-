@@ -3,7 +3,7 @@ import { db } from "./firebase";
 import { UserError } from "./actions";
 import { submitBlocker } from "./allergens";
 import { uploadLessonFile, type BatchStarter } from "./fileStore";
-import type { Lesson, LessonActivity, LessonItem, LessonStatus, LessonSubmission, MeetingRequest, WithId } from "./types";
+import type { Lesson, LessonItem, LessonStatus, LessonSubmission, MeetingRequest, WithId } from "./types";
 
 /**
  * Instructor actions. The instructor is signed in (email link); firestore.rules check that they
@@ -15,12 +15,13 @@ const plainBatch: BatchStarter = () => ({ b: writeBatch(db), proofId: null });
 
 const editable = (s: LessonStatus) => ["IDEA", "IN_PROGRESS", "SUBMITTED", "CHANGES_REQUESTED"].includes(s);
 
-/** Save the equipment list / parts of the lesson / safety, and optionally the status. */
-export async function saveMyLesson(
-  _who: Who,
-  lesson: WithId<Lesson>,
-  edit: { equipment: LessonItem[]; activities: LessonActivity[]; safety: string[]; status?: LessonStatus },
-) {
+export type MyLessonEdit = Pick<Lesson, "allergens" | "allergenOther" | "noKnownAllergens" | "safety"> & {
+  equipment: LessonItem[];
+  status?: LessonStatus;
+};
+
+/** Save the equipment list, allergens and safety, and optionally the status. */
+export async function saveMyLesson(_who: Who, lesson: WithId<Lesson>, edit: MyLessonEdit) {
   if (!editable(lesson.status)) throw new UserError("המערך כבר אושר – כדי לערוך אותו, המנהל צריך להחזיר אותו לעבודה");
   if (edit.equipment.some((i) => !i.name.trim())) throw new UserError("לכל פריט ציוד צריך שם");
   let status = edit.status ?? lesson.status;
@@ -32,7 +33,9 @@ export async function saveMyLesson(
   const b = writeBatch(db);
   b.update(doc(db, "lessons", lesson.id), {
     equipment: edit.equipment,
-    activities: edit.activities,
+    allergens: edit.allergens,
+    allergenOther: edit.allergenOther,
+    noKnownAllergens: edit.noKnownAllergens,
     safety: edit.safety,
     status,
     updatedAt: Date.now(),

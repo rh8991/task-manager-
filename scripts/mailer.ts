@@ -23,7 +23,7 @@ import { groupTasks, type ReportTask, type WorkerReport } from "../src/lib/repor
 import { areRemindersDue, isWeeklyReportDue } from "../src/lib/schedule";
 import { nextReview } from "../src/lib/reviews";
 import { instructorWelcomeEmail, lessonAssignedEmail, lessonDecisionEmail, lessonSubmittedEmail, loginLinkEmail } from "../src/lib/lesson-emails";
-import { LESSON_STATUS, WORKING_STATUSES, isLessonLate, withLessonDefaults } from "../src/lib/lessons";
+import { LESSON_STATUS, WORKING_STATUSES, isLessonLate, placeLabel, withLessonDefaults } from "../src/lib/lessons";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Lesson, LessonFile, LessonSubmission } from "../src/lib/types";
@@ -91,10 +91,21 @@ if (OUT_DIR) {
   });
 }
 const FROM = env.EMAIL_FROM || env.SMTP_USER || "tasks@example.com";
+// EMAIL_ALLOW (testing with real SMTP): comma-separated addresses. Emails to anyone else are only
+// logged, so a demo with fake workers never emails strangers.
+const ALLOW = (env.EMAIL_ALLOW || "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
 
 async function sendEmail(e: Email): Promise<boolean> {
   const log = (status: "SENT" | "FAILED" | "LOGGED", error: string | null = null) =>
     db.collection("emailLog").add({ to: e.to, subject: e.subject, kind: e.kind, status, error, createdAt: Date.now() });
+  if (ALLOW.length && !ALLOW.includes(e.to.trim().toLowerCase())) {
+    console.log(`[email:not-allowed] to=${e.to} subject="${e.subject}"`);
+    await log("LOGGED");
+    return true;
+  }
   if (!transporter) {
     console.log(`[email:not-sent] to=${e.to} subject="${e.subject}"`);
     await log("LOGGED");
@@ -109,6 +120,7 @@ async function sendEmail(e: Email): Promise<boolean> {
       await log("LOGGED");
       return true;
     }
+    console.log(`[email:sent] ${e.kind}`); // no address: Actions logs may be public
     await log("SENT");
     return true;
   } catch (err) {
@@ -193,7 +205,10 @@ async function loadData(settings: Settings): Promise<Data> {
 const toReportTask = (d: Data, t: WithId<Task>): ReportTask => ({
   id: t.id,
   title: t.title,
-  projectName: t.projectId ? (d.projects.get(t.projectId)?.name ?? null) : null,
+  // Shown next to the task: its lesson, or the park / museum, or (older data) its project.
+  projectName: t.lessonId
+    ? (d.lessons.find((l) => l.id === t.lessonId)?.title ?? null)
+    : placeLabel(t.places) || (t.projectId ? (d.projects.get(t.projectId)?.name ?? null) : null),
   status: t.status,
   priority: t.priority,
   dueDate: t.dueDate,
@@ -566,7 +581,7 @@ async function processLoginRequests() {
   const snap = await db.collection("loginRequests").get();
   reads += Math.max(1, snap.size);
   if (snap.empty) return;
-  const admins = (env.ADMIN_EMAILS ?? "").split(/[,;s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const admins = (env.ADMIN_EMAILS ?? "").split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
   for (const req of snap.docs) {
     const email = String(req.get("email") ?? req.id).toLowerCase();
     await req.ref.delete();

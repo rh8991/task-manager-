@@ -3,9 +3,10 @@ import { useAdmin, useCollection, useDocument } from "@/lib/data";
 import { formatDate, formatDateTime, todayLocal } from "@/lib/dates";
 import { PRIORITY, TASK_STATUS } from "@/lib/labels";
 import { nextReview } from "@/lib/reviews";
-import type { Lesson, Task, TaskUpdate, Team, Worker } from "@/lib/types";
+import type { Lesson, Task, TaskUpdate, Worker } from "@/lib/types";
 import { Badge } from "@/components/ui";
 import { ReviewList } from "@/components/Reviews";
+import { PlaceTags } from "@/components/LessonParts";
 
 /** Read-only view of one task, opened from the shared board. */
 export function TaskView() {
@@ -15,8 +16,7 @@ export function TaskView() {
   const task = useDocument<Task>(`tasks/${id}`);
   const t = task.data;
   const assignee = useDocument<Worker>(t?.assigneeId ? `workers/${t.assigneeId}` : null);
-  // Teams and the full history are the manager's; instructors see their own task and its lesson.
-  const team = useDocument<Team>(isAdmin && t?.teamId ? `teams/${t.teamId}` : null);
+  // The full history is the manager's; instructors see their own task and its lesson.
   const project = useDocument<Lesson>(t?.lessonId ? `lessons/${t.lessonId}` : null);
   const updates = useCollection<TaskUpdate>(isAdmin ? "taskUpdates" : null, { where: ["taskId", "==", id] });
   const workers = useCollection<Worker>("workers");
@@ -56,8 +56,19 @@ export function TaskView() {
         </div>
 
         <div className="stats" style={{ marginTop: "1rem" }}>
-          <div className="stat"><div className="lbl">אחראי/ת</div><div><strong>{assignee.data?.name ?? "לא שויך"}</strong>{team.data && <span className="muted small"> · מחלקה: {team.data.name}</span>}</div></div>
-          <div className="stat"><div className="lbl">מערך</div><div><strong>{project.data ? <Link to={`/lesson/${project.data.id}`}>{project.data.title}</Link> : "משימה כללית"}</strong></div></div>
+          <div className="stat"><div className="lbl">אחראי/ת</div><div><strong>{assignee.data?.name ?? "לא שויך"}</strong></div></div>
+          <div className="stat">
+            <div className="lbl">שייכות</div>
+            <div>
+              {project.data ? (
+                <strong>מערך: <Link to={`/lesson/${project.data.id}`}>{project.data.title}</Link></strong>
+              ) : (t.places ?? []).length ? (
+                <PlaceTags places={t.places} />
+              ) : (
+                <strong>משימה כללית</strong>
+              )}
+            </div>
+          </div>
           <div className={`stat${late ? " alert" : ""}`}>
             <div className="lbl">תאריך יעד</div>
             <div className={late ? "danger-text" : ""}><strong>{t.dueDate ? formatDate(t.dueDate) : "לא נקבע"}</strong>{late && " · באיחור"}</div>

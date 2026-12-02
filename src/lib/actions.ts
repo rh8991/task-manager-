@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -13,6 +14,7 @@ import {
 import { db } from "./firebase";
 import { dateKey } from "./dates";
 import { mergeReviews, validateReviews, type ReviewRow } from "./reviews";
+import { cleanPlaces } from "./lessons";
 import type {
   EquipmentRequest,
   EquipmentStatus,
@@ -23,6 +25,7 @@ import type {
   Settings,
   Task,
   TaskStatus,
+  Worker,
   WorkerPrivate,
   Member,
 } from "./types";
@@ -75,7 +78,6 @@ export const createTeam = (name: string) => saveTeam(null, { name, contactName: 
 export async function deleteTeam(id: string) {
   const b = writeBatch(db);
   await clearRefs(b, "meetings", "withTeamId", id);
-  await clearRefs(b, "tasks", "teamId", id);
   b.delete(doc(db, "teams", id));
   await b.commit();
 }
@@ -89,7 +91,7 @@ export async function deleteTeam(id: string) {
  */
 function addInstructor(b: ReturnType<typeof writeBatch>, name: string, email: string) {
   const ref = newRef("workers");
-  b.set(ref, { name, teamId: null, active: true, createdAt: now() });
+  b.set(ref, { name, active: true, createdAt: now() } satisfies Worker);
   b.set(doc(db, "workerPrivate", ref.id), { email } satisfies WorkerPrivate);
   b.set(doc(db, "members", email), { workerId: ref.id, active: true } satisfies Member);
   queue(b, { type: "instructor-welcome", workerId: ref.id });
@@ -100,7 +102,7 @@ async function emailTaken(email: string, exceptWorkerId?: string): Promise<boole
   return m.exists() && (m.data() as Member).workerId !== exceptWorkerId;
 }
 
-export async function createWorker(input: { name: string; email: string; teamId?: string | null }) {
+export async function createWorker(input: { name: string; email: string }) {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   if (!name || !isEmail(email)) fail("יש להזין שם וכתובת מייל תקינה");
@@ -118,7 +120,7 @@ export async function createWorkers(rows: { name: string; email: string; team?: 
   await b.commit();
 }
 
-export async function updateWorker(id: string, input: { name: string; email: string; teamId?: string | null; active: boolean }) {
+export async function updateWorker(id: string, input: { name: string; email: string; active: boolean }) {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   if (!name || !isEmail(email)) fail("יש להזין שם וכתובת מייל תקינה");
@@ -172,10 +174,16 @@ export async function deleteProject(id: string) {
 
 export type TaskInput = Pick<Task, "title" | "description" | "priority" | "dueDate" | "projectId" | "assigneeId"> & {
   lessonId?: string | null;
-  teamId?: string | null;
+  places?: Task["places"];
   /** Review dates as edited in the form (ids kept for existing reviews). */
   reviews: ReviewRow[];
 };
+
+/** A task belongs to a lesson, or to the park and/or museum, or to neither: never both. */
+function belonging(input: TaskInput) {
+  const lessonId = input.lessonId || null;
+  return { lessonId, places: lessonId ? [] : cleanPlaces(input.places ?? []) };
+}
 
 function checkReviews(rows: ReviewRow[], dueDate: string | null) {
   const err = validateReviews(rows, dueDate);
@@ -190,6 +198,7 @@ export async function createTask(input: TaskInput): Promise<string> {
   const b = writeBatch(db);
   b.set(ref, {
     ...input,
+    ...belonging(input),
     reviews: mergeReviews(input.reviews, []),
     remindedReviewIds: [],
     title: input.title.trim(),
@@ -217,6 +226,8 @@ export async function updateTask(id: string, input: TaskInput & { status: TaskSt
   const b = writeBatch(db);
   b.update(doc(db, "tasks", id), {
     ...fields,
+    ...belonging(input),
+    teamId: deleteField(), // tasks are not given to teams any more
     reviews: mergeReviews(reviews, before.reviews),
     title: input.title.trim(),
     completedAt: input.status === "DONE" ? (before.completedAt ?? now()) : null,

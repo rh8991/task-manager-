@@ -4,22 +4,20 @@ import { byId, useCollection, useDocument } from "@/lib/data";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { createMeeting, createTask, setMeetingStatus } from "@/lib/actions";
 import { MEETING_STATUS } from "@/lib/labels";
-import { decideSubmission, deleteLesson, managerSubmit, orderLessonItem, setLessonReviewDone, updateLesson } from "@/lib/lessonActions";
+import { decideSubmission, deleteLesson, managerSubmit, orderLessonItem, saveLessonEquipment, setLessonReviewDone, updateLesson } from "@/lib/lessonActions";
 import { downloadLessonFile } from "@/lib/fileStore";
 import { mimeFor, formatSize } from "@/lib/files";
-import { summarizeLesson, submitBlocker } from "@/lib/allergens";
-import { LESSON_KIND, LESSON_STATUS, LOCATION, SUBJECT, gradeLabel, withLessonDefaults } from "@/lib/lessons";
+import { submitBlocker } from "@/lib/allergens";
+import { LESSON_KIND, LESSON_STATUS, SUBJECT, gradeLabel, withLessonDefaults } from "@/lib/lessons";
 import { parseReviewField } from "@/lib/reviews";
 import { oneOf, optDate, optInt, optStr, str } from "@/lib/formdata";
 import { EQUIPMENT_STATUS, TASK_STATUS } from "@/lib/labels";
 import {
   LESSON_KINDS,
-  LESSON_LOCATIONS,
   LESSON_STATUSES,
   SUBJECTS,
   type EquipmentRequest,
   type Lesson,
-  type LessonActivity,
   type LessonItem,
   type LessonSubmission,
   type MeetingRequest,
@@ -32,7 +30,8 @@ import { ActForm } from "@/components/ActForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { useAct, useFlash, errorText } from "@/components/Flash";
 import { ReviewList, ReviewsEditor } from "@/components/Reviews";
-import { GradePicker, LocationSelect, ActivitiesEditor, EquipmentEditor, LessonStatusBadge, SafetyChecks, SafetyTags, cleanActivities, cleanItems, readJsonField } from "@/components/LessonParts";
+import { Modal } from "@/components/Modal";
+import { AllergenSafetyFields, EquipmentEditor, GradePicker, LessonStatusBadge, SafetyTags, cleanItems, readAllergenSafety, readJsonField } from "@/components/LessonParts";
 
 export function LessonDetail() {
   const { id = "" } = useParams();
@@ -47,13 +46,13 @@ export function LessonDetail() {
   const orders = useCollection<EquipmentRequest>("equipment", { where: ["lessonId", "==", id] });
   const meetings = useCollection<MeetingRequest>("meetings", { where: ["lessonId", "==", id] });
   const [progress, setProgress] = useState<string | null>(null);
+  const [equipOpen, setEquipOpen] = useState(false);
 
   if (lessonDoc.loading) return <p className="muted">טוען…</p>;
   if (!lessonDoc.data) return <><h1>המערך לא נמצא</h1><Link to="/admin/lessons">→ חזרה למערכים</Link></>;
   const l = withLessonDefaults(lessonDoc.data);
   const workerMap = byId(workers.data);
   const teamMap = byId(teams.data);
-  const summary = summarizeLesson(l);
   const history = [...subs.data].sort((a, b) => b.submittedAt - a.submittedAt);
   const pending = history.find((s) => !s.decision);
   const active = workers.data.filter((w) => w.active || l.ownerIds.includes(w.id)).sort((a, b) => a.name.localeCompare(b.name, "he"));
@@ -65,7 +64,6 @@ export function LessonDetail() {
       subject: oneOf(fd, "subject", SUBJECTS) ?? l.subject,
       kind: oneOf(fd, "kind", LESSON_KINDS) ?? l.kind,
       grades: fd.getAll("grades").map(Number),
-      location: oneOf(fd, "location", LESSON_LOCATIONS) ?? l.location,
       durationMin: optInt(fd, "durationMin") ?? 90,
       goals: optStr(fd, "goals"),
       summary: optStr(fd, "summary"),
@@ -74,12 +72,14 @@ export function LessonDetail() {
       startDate: optDate(fd, "startDate"),
       dueDate: optDate(fd, "dueDate"),
       reviews: parseReviewField(fd.get("reviews")),
-      activities: cleanActivities(readJsonField<LessonActivity>(fd, "activities")),
-      equipment: cleanItems(readJsonField<LessonItem>(fd, "equipment")),
-      safety: fd.getAll("safety").map(String),
     });
     return added ? `המערך נשמר. ${added} מדריכים חדשים יקבלו מייל.` : "המערך נשמר";
   });
+
+  const onSaveEquipment = act(async (fd: FormData) => {
+    await saveLessonEquipment(l.id, { equipment: cleanItems(readJsonField<LessonItem>(fd, "equipment")), ...readAllergenSafety(fd) });
+    setEquipOpen(false);
+  }, "הציוד והאלרגנים נשמרו");
 
   const onDecide = act(async (fd: FormData) => {
     if (!pending) return;
@@ -114,7 +114,6 @@ export function LessonDetail() {
       dueDate: optDate(fd, "dueDate"),
       projectId: null,
       assigneeId: optStr(fd, "assigneeId"),
-      teamId: optStr(fd, "teamId"),
       lessonId: l.id,
       reviews: [],
     });
@@ -146,11 +145,12 @@ export function LessonDetail() {
         <div>
           <h1 style={{ marginBottom: ".2rem" }}>{l.title}</h1>
           <div className="muted small">
-            {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]} · {gradeLabel(l.grades)} · {LOCATION[l.location]} · {l.durationMin} דק'
+            {SUBJECT[l.subject]} · {LESSON_KIND[l.kind]} · {gradeLabel(l.grades)} · {l.durationMin} דק'
           </div>
         </div>
         <div className="row">
           <LessonStatusBadge status={l.status} />
+          <button type="button" className="btn sm" onClick={() => setEquipOpen(true)}>ציוד ואלרגנים ({l.equipment.length})</button>
           <Link to={`/lesson/${l.id}`} className="btn ghost sm">תצוגה</Link>
           <Link to={`/lesson/${l.id}/print`} className="btn ghost sm">רשימת ציוד להדפסה</Link>
         </div>
@@ -234,7 +234,6 @@ export function LessonDetail() {
             <label>סטטוס<select name="status" defaultValue={l.status}>{LESSON_STATUSES.map((s) => <option key={s} value={s}>{LESSON_STATUS[s]}</option>)}</select></label>
             <label>תחום<select name="subject" defaultValue={l.subject}>{SUBJECTS.map((s) => <option key={s} value={s}>{SUBJECT[s]}</option>)}</select></label>
             <label>סוג<select name="kind" defaultValue={l.kind}>{LESSON_KINDS.map((k) => <option key={k} value={k}>{LESSON_KIND[k]}</option>)}</select></label>
-            <label>מקום<LocationSelect value={l.location} /></label>
             <label>משך (דקות)<input type="number" name="durationMin" min={15} max={600} defaultValue={l.durationMin} /></label>
             <label>תאריך התחלה<input type="date" name="startDate" defaultValue={l.startDate ?? ""} /></label>
             <label>תאריך יעד סופי<input type="date" name="dueDate" defaultValue={l.dueDate ?? ""} /></label>
@@ -251,15 +250,25 @@ export function LessonDetail() {
           <label>מטרות ומושגים<textarea name="goals" defaultValue={l.goals ?? ""} /></label>
           <label>תקציר<textarea name="summary" defaultValue={l.summary ?? ""} /></label>
           <ReviewsEditor initial={l.reviews} />
-          <h3 style={{ margin: ".5rem 0 0" }}>חלקי המערך</h3>
-          <ActivitiesEditor initial={l.activities} />
-          <h3 style={{ margin: ".5rem 0 0" }}>רשימת ציוד, אלרגנים וסכנות</h3>
-          <EquipmentEditor initial={l.equipment} />
-          <h3 style={{ margin: ".5rem 0 0" }}>בטיחות</h3>
-          <SafetyChecks initial={l.safety} suggested={summary.suggestedSafety} />
-          <div className="row"><SubmitButton>שמירת המערך</SubmitButton></div>
+          <div className="row">
+            <SubmitButton>שמירת המערך</SubmitButton>
+            <button type="button" className="btn secondary sm" onClick={() => setEquipOpen(true)}>ציוד ואלרגנים…</button>
+          </div>
         </ActForm>
       </section>
+
+      <Modal open={equipOpen} onClose={() => setEquipOpen(false)} title={`ציוד ואלרגנים – ${l.title}`}>
+        <ActForm action={onSaveEquipment} keepValues className="stack" key={l.updatedAt}>
+          <h3 style={{ margin: 0 }}>רשימת ציוד</h3>
+          <EquipmentEditor initial={l.equipment} />
+          <h3 style={{ margin: ".5rem 0 0" }}>אלרגנים ובטיחות</h3>
+          <AllergenSafetyFields lesson={l} />
+          <div className="row modal-foot">
+            <SubmitButton>שמירה</SubmitButton>
+            <button type="button" className="btn ghost sm" onClick={() => setEquipOpen(false)}>ביטול</button>
+          </div>
+        </ActForm>
+      </Modal>
 
       <div className="grid grid-2">
         <section className="card">
@@ -272,7 +281,6 @@ export function LessonDetail() {
                 <li key={t.id}>
                   <Link to={`/admin/tasks/${t.id}`}>{t.title}</Link>{" "}
                   <span className="muted small">
-                    {t.teamId && `· ${teamMap.get(t.teamId)?.name ?? ""} `}
                     {t.assigneeId && `· ${workerMap.get(t.assigneeId)?.name ?? ""} `}
                     {t.dueDate && `· ${formatDate(t.dueDate)}`}
                   </span>{" "}
@@ -282,17 +290,10 @@ export function LessonDetail() {
             </ul>
           )}
           <ActForm action={onTask} className="stack" style={{ marginTop: ".75rem" }}>
-            <input name="title" required placeholder="משימה חדשה (למשל: להזמין מגנזיום, לתקן מנדף)" />
+            <input name="title" required placeholder="משימה חדשה למדריך/ה (למשל: לעדכן את דף ההדגמות)" />
             <div className="fields">
               <label>
-                מחלקה
-                <select name="teamId" defaultValue={dept("מעבדה")?.id ?? ""}>
-                  <option value="">— ללא —</option>
-                  {teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-              </label>
-              <label>
-                עובד/ת (לא חובה)
+                מדריך/ה (לא חובה)
                 <select name="assigneeId" defaultValue="">
                   <option value="">— ללא —</option>
                   {active.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
