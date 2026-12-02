@@ -37,6 +37,9 @@ const env = {
   APP_URL: "http://localhost:5173/",
   // Plain demo: the mailer only logs emails, even if SMTP settings exist on this machine.
   ...(realEmail ? {} : { SMTP_HOST: "" }),
+  // Tells the site to also queue "send me a sign-in link" for the mailer (the Auth emulator never
+  // sends emails), so the link really arrives – to EMAIL_ALLOW addresses only.
+  ...(realEmail ? { VITE_DEMO_REAL_EMAIL: "true" } : {}),
 };
 
 const tsx = (script: string) => spawnSync("npx", ["tsx", script], { env, stdio: "inherit", shell: true });

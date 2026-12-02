@@ -3,7 +3,7 @@ import { Navigate } from "react-router";
 import { sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth, usingEmulators } from "@/lib/firebase";
 import { useSession } from "@/lib/data";
-import { emulatorLoginLink, finishLoginLink, isLoginLink, requestLoginLink, savedLoginEmail } from "@/lib/auth";
+import { demoRealEmail, emulatorLoginLink, finishLoginLink, isLoginLink, requestLoginLink, savedLoginEmail } from "@/lib/auth";
 import { str } from "@/lib/formdata";
 
 type Msg = { text: string; error: boolean } | null;
@@ -32,7 +32,9 @@ export function Login() {
         text:
           r === "sent"
             ? `אם הכתובת ${email} רשומה במערכת, נשלח אליה עכשיו קישור כניסה. פותחים את המייל ולוחצים על הקישור.`
-            : `אם הכתובת ${email} רשומה במערכת, יישלח אליה קישור כניסה תוך כ-10–15 דקות.`,
+            : demoRealEmail
+              ? `אם הכתובת ${email} רשומה כמדריך/ה פעיל/ה ומופיעה ב-EMAIL_ALLOW, יישלח אליה קישור כניסה תוך כדקה.`
+              : `אם הכתובת ${email} רשומה במערכת, יישלח אליה קישור כניסה תוך כ-10–15 דקות.`,
         error: false,
       });
       if (usingEmulators) setDemoLink(await emulatorLoginLink(email));
@@ -92,7 +94,7 @@ export function Login() {
         {demoLink && (
           <p style={{ marginBottom: 0 }}>
             <a className="btn secondary" href={demoLink}>כניסה (הדגמה)</a>{" "}
-            <span className="muted small">בהדגמה המקומית לא נשלחים מיילים – זה הקישור שהיה נשלח.</span>
+            <span className="muted small">{demoRealEmail ? "אפשר גם להיכנס מיד בלי לחכות למייל." : "בהדגמה המקומית לא נשלחים מיילים – זה הקישור שהיה נשלח."}</span>
           </p>
         )}
 

@@ -1,9 +1,30 @@
+# Dependencies and build output
 node_modules
 dist
+coverage
+*.tsbuildinfo
+
+# Secrets and local settings (.env.emulator and .env.example are committed on purpose)
 .env
 .env.local
-*.log
-.firebase
-*.tsbuildinfo
-coverage
 .env.*.local
+service-account*.json
+*-firebase-adminsdk-*.json
+
+# Firebase CLI / emulators
+.firebase
+*.log
+emulator-data/
+firebase-export-*/
+
+# Emails written by the mailer when EMAIL_OUT_DIR is set
+*.eml
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/

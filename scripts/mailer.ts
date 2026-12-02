@@ -120,6 +120,7 @@ async function sendEmail(e: Email): Promise<boolean> {
       await log("LOGGED");
       return true;
     }
+    console.log(`[email:sent] ${e.kind}`); // no address: Actions logs may be public
     await log("SENT");
     return true;
   } catch (err) {
@@ -580,7 +581,7 @@ async function processLoginRequests() {
   const snap = await db.collection("loginRequests").get();
   reads += Math.max(1, snap.size);
   if (snap.empty) return;
-  const admins = (env.ADMIN_EMAILS ?? "").split(/[,;s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const admins = (env.ADMIN_EMAILS ?? "").split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
   for (const req of snap.docs) {
     const email = String(req.get("email") ?? req.id).toLowerCase();
     await req.ref.delete();
