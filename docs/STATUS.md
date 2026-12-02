@@ -1,6 +1,32 @@
 # סטטוס הפרויקט
 
-עודכן: 30.11.2026
+עודכן: 02.12.2026
+
+## 02.12.2026: האתר באוויר (Firebase + GitHub Pages)
+- **מה עובד:**
+  - **פרויקט Firebase:** `task-manager-d3668` (Spark).
+  - **האתר:** https://rh8991.github.io/task-manager-/
+  - **פריסה:** כל הסודות והמשתנים מוגדרים ב-GitHub, ופריסת האתר וכללי האבטחה עוברת.
+  - **מייל:** ה-mailer רץ ב-Actions.
+  - **מנהל:** נכנס בהצלחה.
+- **הרשאות שהוספנו:** לחשבון השירות `firebase-adminsdk-fbsvc@…` נוספו ב-IAM Service Usage Consumer, Firebase Rules Admin ו-Cloud Datastore Index Admin. בלעדיהן הפריסה של כללי האבטחה נכשלה בשגיאת 403.
+- **תוקן בקוד (PR #2):**
+  - **`ADMIN_EMAILS`:** פיצול הרשימה ב-`loginRequests` היה שבור (`s` במקום `\s`).
+  - **`demo:email`:** שולח עכשיו גם קישורי כניסה אמיתיים.
+  - **יומן ה-mailer:** רושם שורת `[email:sent]` לכל מייל שנשלח.
+  - **CLAUDE.md:** נוסף, ו-`.gitignore` עודכן.
+- **איפה עצרנו, מה נשאר:**
+  1. **מיילים לא נשלחים מהאתר:** כל המיילים נכשלים בשגיאה `525 Unauthorized IP address`.
+     - **התיקון:** ב-Brevo, Security → Authorized IPs, לכבות את חסימת ה-IP עצמה. אישור כתובת אחת לא מספיק, כי שרתי GitHub מחליפים כתובת IP בכל הרצה.
+     - **אחר כך:** "שליחת מייל בדיקה" בדף דוחות והגדרות, ואז Actions → mailer → Run workflow. ביומן המיילים צריך להופיע "נשלח".
+  2. **"שלחו לי קישור כניסה" נכשל באתר:** מופיעה ההודעה "לא הצלחנו לשלוח קישור", ו-`sendOobCode` מחזיר 400. ב-Firebase Console → Authentication צריך לבדוק:
+     - **Sign-in method:** להפעיל את Email/Password ואת **Email link (passwordless sign-in)**.
+     - **Settings → Authorized domains:** להוסיף `rh8991.github.io`.
+     - **אם עדיין נכשל:** לקחת מ-DevTools → Network את ה-Response של `sendOobCode` (יש בו `message`).
+  3. **להוסיף את המדריכים:** כל מדריך/ה צריך/ה להיות רשום/ה ופעיל/ה בדף "מדריכים" באתר, אחרת לא יגיע קישור.
+  4. **אופציונלי:**
+     - להציג את קוד השגיאה של Firebase בהודעת הכניסה, כדי שיהיה קל יותר לאבחן.
+     - לעדכן את README.md, שחלקו מתאר גרסה ישנה.
 
 ## 30.11.2026: בדיקת מיילים אמיתיים מהמחשב
 - **פקודה חדשה:** `npm.cmd run demo:email`. ההדגמה הרגילה, אבל המיילים נשלחים באמת דרך Brevo.
