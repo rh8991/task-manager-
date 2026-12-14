@@ -98,6 +98,37 @@ const ALLOW = (env.EMAIL_ALLOW || "")
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
 
+/** Emails or sign-in links that failed in this run. Any failure makes the Actions run fail (red), so it gets noticed. */
+let problems = 0;
+
+/** What to do about the SMTP errors we have seen, printed next to the error in the Actions log. */
+function smtpHint(msg: string): string {
+  if (/Unauthorized IP/i.test(msg) || /\b525\b/.test(msg)) {
+    return "\n  -> Brevo blocks unknown IPs. GitHub's runners change IP every run, so turn the IP blocking off: Brevo → Security → Authorized IPs → deactivate the blocking (adding one IP is not enough).";
+  }
+  if (/Invalid login|\b535\b|authentication failed/i.test(msg)) {
+    return "\n  -> SMTP login was refused. Check the GitHub secrets SMTP_USER (Brevo SMTP login, ends in @smtp-brevo.com) and SMTP_PASS (a Brevo SMTP key, not the account password or an API key).";
+  }
+  if (/sender|not (been )?validated|\b550\b/i.test(msg)) {
+    return "\n  -> The sender may not be verified. EMAIL_FROM must be a sender or domain verified in Brevo → Senders, Domains & Dedicated IPs.";
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNECTION/i.test(msg)) {
+    return "\n  -> Could not reach the SMTP server. Check the GitHub secrets SMTP_HOST (smtp-relay.brevo.com) and SMTP_PORT (587, or leave empty).";
+  }
+  return "";
+}
+
+/** What to do about Firebase Auth errors when making a sign-in link. */
+function authHint(msg: string): string {
+  if (/unauthorized|continue ?ur[il]|domain/i.test(msg)) {
+    return "\n  -> The site's domain is not an authorized domain. Firebase Console → Authentication → Settings → Authorized domains → add the domain of APP_URL (rh8991.github.io).";
+  }
+  if (/operation[- _]not[- _]allowed|not enabled|disabled/i.test(msg)) {
+    return "\n  -> Email-link sign-in is off. Firebase Console → Authentication → Sign-in method → Email/Password → turn on Email link (passwordless sign-in).";
+  }
+  return "";
+}
+
 async function sendEmail(e: Email): Promise<boolean> {
   const log = (status: "SENT" | "FAILED" | "LOGGED", error: string | null = null) =>
     db.collection("emailLog").add({ to: e.to, subject: e.subject, kind: e.kind, status, error, createdAt: Date.now() });
@@ -125,7 +156,8 @@ async function sendEmail(e: Email): Promise<boolean> {
     return true;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error(`[email:failed] ${e.kind}: ${msg}`);
+    console.error(`[email:failed] ${e.kind}: ${msg}${smtpHint(msg)}`);
+    problems += 1;
     await log("FAILED", msg.slice(0, 500));
     return false;
   }
@@ -460,7 +492,10 @@ async function processOutbox(d: Data, pending: FirebaseFirestore.QuerySnapshot) 
     try {
       result = await handle(d, item);
     } catch (err) {
-      result = `failed: ${err instanceof Error ? err.message : String(err)}`;
+      const msg = err instanceof Error ? err.message : String(err);
+      result = `failed: ${msg}`;
+      console.error(`[outbox:failed] ${item.type}: ${msg}${authHint(msg)}${smtpHint(msg)}`);
+      problems += 1;
     }
     await doc.ref.update({ status: result.startsWith("failed") ? "failed" : "sent", result: result.slice(0, 500), processedAt: Date.now() });
     console.log(`outbox ${item.type}: ${result}`);
@@ -590,8 +625,16 @@ async function processLoginRequests() {
     if (!admins.includes(email) && !member.get("active")) continue;
     const last = await db.collection("emailLog").where("to", "==", email).where("kind", "==", "login-link").orderBy("createdAt", "desc").limit(1).get();
     if (!last.empty && Date.now() - (last.docs[0].get("createdAt") ?? 0) < 10 * 60_000) continue;
-    const e = loginLinkEmail({ loginUrl: await signInLink(email) });
-    await sendEmail({ ...e, to: email, kind: "login-link" });
+    try {
+      const e = loginLinkEmail({ loginUrl: await signInLink(email) });
+      await sendEmail({ ...e, to: email, kind: "login-link" });
+    } catch (err) {
+      // One bad request must not stop the run (the outbox comes next).
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[login-link:failed] ${msg}${authHint(msg)}`);
+      problems += 1;
+      await db.collection("emailLog").add({ to: email, subject: "קישור כניסה", kind: "login-link", status: "FAILED", error: msg.slice(0, 500), createdAt: Date.now() });
+    }
   }
 }
 
@@ -630,7 +673,13 @@ async function main() {
 }
 
 main()
-  .then(() => transporter?.close())
+  .then(() => {
+    transporter?.close();
+    if (problems) {
+      console.error(`${problems} email(s) failed in this run - see the [email:failed] / [login-link:failed] lines above.`);
+      process.exitCode = 1;
+    }
+  })
   .catch((err) => {
     console.error(err);
     process.exit(1);
