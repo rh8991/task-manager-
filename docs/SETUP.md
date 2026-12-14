@@ -20,7 +20,7 @@ You'll need about 30 minutes, and all of it can be done in Chrome.
 ## 3. Turn on sign-in (manager + instructors)
 1. Open **Build → Authentication → Get started**, then **Sign-in method → Email/Password → Enable**, and also turn on **Email link (passwordless sign-in)** → **Save**. Instructors sign in with a link sent to their email (no password).
 2. Under **Users → Add user**, enter the manager's email and a strong password.
-3. Under **Settings → Authorized domains → Add domain**, add `rh8991.github.io`. This is needed for the "forgot password" email link.
+3. Under **Settings → Authorized domains → Add domain**, add `rh8991.github.io`. **Required:** without it every instructor sign-in link fails (`sendOobCode` returns 400 `UNAUTHORIZED_DOMAIN`), and so do the links in the mailer's welcome emails.
 
 ## 4. Copy the web config into GitHub (variables)
 1. In Firebase, open **Project settings** (gear icon) → **Your apps** → the **</>** (Web) button. Register the app; no hosting is needed.
@@ -57,7 +57,7 @@ Add these as **secrets** on the same page. The Brevo values come from Brevo's **
 | `SMTP_PASS` | Brevo SMTP **key** |
 | `EMAIL_FROM` | `ניהול משימות <your-verified-sender@address>` |
 
-Brevo still needs the steps from before: verify your phone, and add and confirm the sender address.
+Brevo still needs the steps from before: verify your phone, and add and confirm the sender address. Also open **Brevo → Security → Authorized IPs** and **deactivate** IP blocking. GitHub's runners use a different IP on every run, so with blocking on, every email fails with `525 Unauthorized IP address` (allowing one IP is not enough).
 
 ## 7. Turn on GitHub Pages
 Go to **Settings → Pages → Build and deployment → Source: "GitHub Actions"**.

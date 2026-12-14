@@ -1,6 +1,17 @@
 # סטטוס הפרויקט
 
-עודכן: 30.11.2026
+עודכן: 14.12.2026
+
+## 14.12.2026: אבחון מיילים וכניסת מדריכים
+- **כניסת מדריכים (נמצאה הסיבה):** בדקנו מול Firebase. ברשימת Authorized domains יש רק `localhost`, `task-manager-d3668.firebaseapp.com` ו-`task-manager-d3668.web.app`. **`rh8991.github.io` חסר**, ולכן `sendOobCode` מחזיר `400 UNAUTHORIZED_DOMAIN`.
+  - **התיקון (ידני):** Firebase Console → Authentication → Settings → Authorized domains → Add domain → `rh8991.github.io`.
+  - **לוודא גם:** Sign-in method → Email/Password → **Email link (passwordless sign-in)** מופעל.
+- **מיילים:** ה-mailer רץ ב-Actions בהצלחה, אבל אין מה לשלוח (אין פריטים ממתינים). השגיאה `525 Unauthorized IP address` נפתרת רק ב-Brevo → Security → Authorized IPs → לכבות את החסימה.
+- **שינויים בקוד:**
+  - **הודעת שגיאה בכניסה:** מסבירה מה לתקן ב-Firebase ומציגה את קוד השגיאה.
+  - **ה-mailer:** כותב ביומן של Actions מה לעשות בכל שגיאה מוכרת (Brevo IP, סיסמת SMTP, שולח לא מאומת, דומיין לא מאושר). ריצה שבה מייל נכשל מסומנת באדום.
+  - **בקשת קישור כניסה שנכשלת** לא עוצרת יותר את כל הריצה.
+- **אחרי התיקונים:** "שליחת מייל בדיקה" בדף דוחות והגדרות, Actions → mailer → Run workflow, ולנסות כניסה של מדריך/ה פעיל/ה.
 
 ## 30.11.2026: בדיקת מיילים אמיתיים מהמחשב
 - **פקודה חדשה:** `npm.cmd run demo:email`. ההדגמה הרגילה, אבל המיילים נשלחים באמת דרך Brevo.

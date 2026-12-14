@@ -3,6 +3,7 @@ import { Navigate } from "react-router";
 import { sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth, usingEmulators } from "@/lib/firebase";
 import { useSession } from "@/lib/data";
+import { loginLinkErrorMessage } from "@/lib/authErrors";
 import { demoRealEmail, emulatorLoginLink, finishLoginLink, isLoginLink, requestLoginLink, savedLoginEmail } from "@/lib/auth";
 import { str } from "@/lib/formdata";
 
@@ -39,7 +40,8 @@ export function Login() {
       });
       if (usingEmulators) setDemoLink(await emulatorLoginLink(email));
     } catch (err) {
-      setMsg({ text: err instanceof Error && err.message.includes("לא תקינה") ? err.message : "לא הצלחנו לשלוח קישור. נסו שוב.", error: true });
+      console.error("sign-in link failed", err);
+      setMsg({ text: loginLinkErrorMessage(err), error: true });
     } finally {
       setBusy(false);
     }
